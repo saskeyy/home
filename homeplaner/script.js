@@ -364,6 +364,11 @@ document.getElementById('add-aktivitaet').addEventListener('click', () => {
     }
 });
 
+document.getElementById('save-wochenendplan').addEventListener('click', () => {
+    localStorage.setItem('wochenendplanData', JSON.stringify(wochenendplanData));
+    alert('Wochenendplan gespeichert!');
+});
+
 // ==================== INIT ====================
 initEssensplan();
 initPutzplan();

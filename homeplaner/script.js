@@ -17,6 +17,7 @@ let putzplanData = {};
 let wochenendplanData = [];
 let customFoodIdeas = [];
 let currentWeek = getWeekNumber(new Date());
+let isUpdatingEssensplan = false;
 
 // ==================== FIREBASE INIT ====================
 function waitForFirebase() {
@@ -171,7 +172,6 @@ function loadEssensplan() {
                 item.className = 'dropped-item';
                 item.draggable = true;
                 item.textContent = essen;
-                item.dataset.isCustom = customFoodIdeas.includes(essen) ? 'true' : 'false';
                 item.addEventListener('dragstart', dragStart);
                 item.addEventListener('dragend', dragEnd);
                 dropZone.appendChild(item);
@@ -201,11 +201,12 @@ document.querySelectorAll('.drop-zone').forEach(zone => {
         zone.classList.remove('drag-over');
     });
     
-    zone.addEventListener('drop', e => {
+    zone.addEventListener('drop', async (e) => {
         e.preventDefault();
         zone.classList.remove('drag-over');
         
         if (draggedElement) {
+            isUpdatingEssensplan = true;
             const day = zone.closest('.day-box').dataset.day;
             const essenText = draggedElement.textContent;
             
@@ -214,10 +215,12 @@ document.querySelectorAll('.drop-zone').forEach(zone => {
                     essensplanData[day] = [];
                 }
                 essensplanData[day].push(essenText);
-                draggedElement.remove();
             } else if (draggedElement.classList.contains('dropped-item')) {
-                const oldDay = draggedElement.closest('.day-box').dataset.day;
-                essensplanData[oldDay] = essensplanData[oldDay].filter(e => e !== essenText);
+                const oldDayBox = draggedElement.closest('.day-box');
+                if (oldDayBox) {
+                    const oldDay = oldDayBox.dataset.day;
+                    essensplanData[oldDay] = essensplanData[oldDay].filter(e => e !== essenText);
+                }
                 
                 if (!essensplanData[day]) {
                     essensplanData[day] = [];
@@ -226,28 +229,68 @@ document.querySelectorAll('.drop-zone').forEach(zone => {
             }
             
             loadEssensplan();
+            
+            // Sofort im Food Pool aktualisieren
+            const foodPool = document.getElementById('food-pool');
+            const usedEssen = Object.values(essensplanData).flat();
+            
+            // Entferne das Item aus dem Pool, wenn es jetzt benutzt wird
+            if (draggedElement.classList.contains('food-item')) {
+                draggedElement.remove();
+            }
+            
+            isUpdatingEssensplan = false;
         }
     });
 });
 
 document.getElementById('food-pool').addEventListener('dragover', e => {
     e.preventDefault();
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#e3f2fd';
 });
 
-document.getElementById('food-pool').addEventListener('drop', e => {
+document.getElementById('food-pool').addEventListener('dragleave', e => {
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#f8f9fa';
+});
+
+document.getElementById('food-pool').addEventListener('drop', async (e) => {
     e.preventDefault();
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#f8f9fa';
     
     if (draggedElement && draggedElement.classList.contains('dropped-item')) {
+        isUpdatingEssensplan = true;
         const dayBox = draggedElement.closest('.day-box');
         if (dayBox) {
             const day = dayBox.dataset.day;
             const essenText = draggedElement.textContent;
             
-            essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+            // Entferne aus essensplanData
+            if (essensplanData[day]) {
+                essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+            }
             
+            // Füge zurück zum Pool hinzu
+            const foodItem = document.createElement('div');
+            foodItem.className = 'food-item';
+            if (customFoodIdeas.includes(essenText)) {
+                foodItem.classList.add('custom');
+            }
+            foodItem.draggable = true;
+            foodItem.textContent = essenText;
+            foodItem.addEventListener('dragstart', dragStart);
+            foodItem.addEventListener('dragend', dragEnd);
+            foodPool.appendChild(foodItem);
+            
+            // Entferne das dropped item
+            draggedElement.remove();
+            
+            // Lade die Tage neu
             loadEssensplan();
-            initEssensplan();
         }
+        isUpdatingEssensplan = false;
     }
 });
 
@@ -256,6 +299,7 @@ document.getElementById('add-custom-food').addEventListener('click', async () =>
     const customFood = input.value.trim();
     
     if (customFood && !customFoodIdeas.includes(customFood)) {
+        isUpdatingEssensplan = true;
         customFoodIdeas.push(customFood);
         
         const docRef = doc(db, 'homeplaner', 'essensplan');
@@ -268,7 +312,18 @@ document.getElementById('add-custom-food').addEventListener('click', async () =>
         });
         
         input.value = '';
-        initEssensplan();
+        
+        // Füge nur das neue Item zum Pool hinzu
+        const foodPool = document.getElementById('food-pool');
+        const foodItem = document.createElement('div');
+        foodItem.className = 'food-item custom';
+        foodItem.draggable = true;
+        foodItem.textContent = customFood;
+        foodItem.addEventListener('dragstart', dragStart);
+        foodItem.addEventListener('dragend', dragEnd);
+        foodPool.appendChild(foodItem);
+        
+        isUpdatingEssensplan = false;
     }
 });
 
@@ -476,7 +531,7 @@ document.getElementById('save-wochenendplan').addEventListener('click', async (e
 // ==================== ECHTZEIT UPDATES ====================
 function setupRealtimeListeners() {
     onSnapshot(doc(db, 'homeplaner', 'essensplan'), (doc) => {
-        if (doc.exists()) {
+        if (doc.exists() && !isUpdatingEssensplan) {
             const data = doc.data();
             if (data.week === currentWeek) {
                 essensplanData = data.planData || {};

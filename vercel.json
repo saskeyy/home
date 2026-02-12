@@ -1,0 +1,7 @@
+{
+"rewrites": [
+{ "source": "/homeplaner/:path*", "destination": "https://dein-homeplaner.vercel.app/:path*" },
+{ "source": "/homeplaner", "destination": "https://dein-homeplaner.vercel.app/" },
+{ "source": "/:path*", "destination": "/:path*" }
+]
+}

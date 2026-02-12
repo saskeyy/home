@@ -362,11 +362,46 @@ header h1 {
     font-weight: bold;
     cursor: pointer;
     transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
 }
 
-.save-btn:hover {
+.save-btn:hover:not(.saving) {
     transform: translateY(-3px);
     box-shadow: 0 8px 20px rgba(180, 231, 161, 0.4);
+}
+
+.save-btn.saving {
+    cursor: not-allowed;
+    background: #d0d0d0;
+    color: #666;
+    position: relative;
+}
+
+.save-btn.saving::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(135deg, #b4e7a1 0%, #a0d98f 100%);
+    border-radius: 20px;
+    animation: fillButton 3s ease-in-out forwards;
+}
+
+@keyframes fillButton {
+    0% {
+        width: 0;
+    }
+    100% {
+        width: 100%;
+    }
+}
+
+.save-btn.saving span {
+    position: relative;
+    z-index: 1;
 }
 
 /* Back Button */
@@ -432,5 +467,3 @@ header h1 {
         transform: scale(1);
     }
 }
-
-

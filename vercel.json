@@ -2,15 +2,11 @@
   "rewrites": [
     {
       "source": "/homeplaner/:path*",
-      "destination": "https://saskey.vercel.app/:path*"
+      "destination": "https://saskey.me/:path*"
     },
     {
       "source": "/homeplaner",
-      "destination": "https://saskey.vercel.app/"
-    },
-    {
-      "source": "/:path*",
-      "destination": "/:path*"
+      "destination": "https://saskey.me"
     }
   ]
 }

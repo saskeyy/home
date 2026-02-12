@@ -1,7 +1,16 @@
 {
-"rewrites": [
-{ "source": "/homeplaner/:path*", "destination": "https://dein-homeplaner.vercel.app/:path*" },
-{ "source": "/homeplaner", "destination": "https://dein-homeplaner.vercel.app/" },
-{ "source": "/:path*", "destination": "/:path*" }
-]
+  "rewrites": [
+    {
+      "source": "/homeplaner/:path*",
+      "destination": "https://saskey-homeplaner.vercel.app/:path*"
+    },
+    {
+      "source": "/homeplaner",
+      "destination": "https://saskey-homeplaner.vercel.app/"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/:path*"
+    }
+  ]
 }

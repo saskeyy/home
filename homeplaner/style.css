@@ -32,6 +32,13 @@ header {
 header h1 {
     color: #6ba3d8;
     font-size: 2.5rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+header h1:hover {
+    color: #5a92c7;
+    transform: scale(1.05);
 }
 
 .mofusand-img {
@@ -159,6 +166,7 @@ header h1 {
     padding: 40px;
     border-radius: 25px;
     box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    position: relative;
 }
 
 .section-view.active {
@@ -473,30 +481,32 @@ header h1 {
 /* Back Button */
 .back-btn {
     display: none;
-    position: fixed;
-    bottom: 40px;
-    right: 40px;
-    width: 70px;
-    height: 70px;
-    background: linear-gradient(135deg, #ffd966 0%, #ffc107 100%);
-    color: white;
-    border: none;
-    border-radius: 50%;
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    background: white;
+    color: #6ba3d8;
+    border: 3px solid #6ba3d8;
+    border-radius: 15px;
     font-size: 2rem;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(255, 193, 7, 0.4);
+    box-shadow: 0 4px 15px rgba(107, 163, 216, 0.3);
     transition: all 0.3s ease;
-    z-index: 1000;
+    z-index: 100;
 }
 
 .back-btn.active {
     display: block;
-    animation: bounceIn 0.5s ease;
+    animation: fadeIn 0.3s ease;
 }
 
 .back-btn:hover {
-    transform: scale(1.1) rotate(-10deg);
-    box-shadow: 0 12px 30px rgba(255, 193, 7, 0.6);
+    background: #6ba3d8;
+    color: white;
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(107, 163, 216, 0.5);
 }
 
 /* Animations */

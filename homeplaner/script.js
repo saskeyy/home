@@ -446,7 +446,7 @@ document.getElementById('food-pool').addEventListener('drop', async (e) => {
                 foodItem.classList.add('custom');
             }
             foodItem.draggable = true;
-            foodItem.textContent = essenText;
+            foodItem.textContent = essen;
             foodItem.addEventListener('dragstart', dragStart);
             foodItem.addEventListener('dragend', dragEnd);
             foodPool.appendChild(foodItem);
@@ -589,24 +589,32 @@ async function initPutzplan() {
         const dayDate = new Date(day.date);
         dayDate.setHours(0, 0, 0, 0);
         
+        // Prüfe ob Tag in der Vergangenheit liegt
+        const isPastDay = dayDate < today;
+        
         if (putzplanData.completed[day.key]) {
             dayBox.classList.add('completed');
-        } else if (dayDate < today && putzplanData.tasks[day.key]) {
+        } else if (isPastDay && putzplanData.tasks[day.key]) {
             dayBox.classList.add('missed');
         }
         
-        dayBox.addEventListener('click', () => {
-            if (putzplanData.tasks[day.key]) {
+        // Nur klickbar wenn NICHT in der Vergangenheit
+        if (!isPastDay && putzplanData.tasks[day.key]) {
+            dayBox.style.cursor = 'pointer';
+            dayBox.addEventListener('click', () => {
                 if (putzplanData.completed[day.key]) {
                     delete putzplanData.completed[day.key];
                     dayBox.classList.remove('completed');
                 } else {
                     putzplanData.completed[day.key] = true;
                     dayBox.classList.add('completed');
-                    dayBox.classList.remove('missed');
                 }
-            }
-        });
+            });
+        } else {
+            // Vergangene Tage: nicht klickbar
+            dayBox.style.cursor = 'not-allowed';
+            dayBox.style.opacity = '0.7';
+        }
         
         putzplanWeek.appendChild(dayBox);
     });

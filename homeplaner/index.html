@@ -105,7 +105,27 @@
         <button id="back-btn" class="back-btn">←</button>
     </main>
 
-    <script src="/homeplaner/script.js"></script>
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+        import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCcV4S2l2JKDQjvOpShPQ-JsmNYAEOpyBg",
+            authDomain: "homeplaner-c88e0.firebaseapp.com",
+            projectId: "homeplaner-c88e0",
+            storageBucket: "homeplaner-c88e0.firebasestorage.app",
+            messagingSenderId: "588047630992",
+            appId: "1:588047630992:web:9a13d7a0c37f485c4dce15",
+            measurementId: "G-CG32LMP07W"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.firebaseDB = db;
+    </script>
+
+    <script type="module" src="/homeplaner/script.js"></script>
 </body>
 </html>
-

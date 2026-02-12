@@ -76,7 +76,10 @@ header h1 {
 .overview {
     display: none;
     grid-template-columns: repeat(3, 1fr);
-    gap: 30px;
+    gap: 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 40px 20px;
     animation: fadeIn 0.5s ease;
 }
 
@@ -86,34 +89,48 @@ header h1 {
 
 .card {
     background: white;
-    padding: 40px;
-    border-radius: 25px;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+    padding: 50px 40px;
+    border-radius: 30px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
     cursor: pointer;
     transition: all 0.3s ease;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 400px;
+}
+
+.card-img {
+    width: 150px;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 20px;
+    margin-bottom: 25px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
 }
 
 .card:nth-child(1) {
-    border-top: 5px solid #6ba3d8;
+    border-top: 8px solid #6ba3d8;
 }
 
 .card:nth-child(2) {
-    border-top: 5px solid #ff9ec7;
+    border-top: 8px solid #ff9ec7;
 }
 
 .card:nth-child(3) {
-    border-top: 5px solid #b4e7a1;
+    border-top: 8px solid #b4e7a1;
 }
 
 .card:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+    transform: translateY(-15px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
 }
 
 .card h2 {
-    font-size: 2rem;
-    margin-bottom: 15px;
+    font-size: 2.5rem;
+    margin-bottom: 20px;
     color: #333;
 }
 
@@ -131,7 +148,7 @@ header h1 {
 
 .card p {
     color: #666;
-    font-size: 1.1rem;
+    font-size: 1.2rem;
 }
 
 /* Section Views */
@@ -406,64 +423,4 @@ header h1 {
 
 /* Back Button */
 .back-btn {
-    display: none;
-    position: fixed;
-    bottom: 40px;
-    right: 40px;
-    width: 70px;
-    height: 70px;
-    background: linear-gradient(135deg, #ffd966 0%, #ffc107 100%);
-    color: white;
-    border: none;
-    border-radius: 50%;
-    font-size: 2rem;
-    cursor: pointer;
-    box-shadow: 0 8px 20px rgba(255, 193, 7, 0.4);
-    transition: all 0.3s ease;
-    z-index: 1000;
-}
-
-.back-btn.active {
-    display: block;
-    animation: bounceIn 0.5s ease;
-}
-
-.back-btn:hover {
-    transform: scale(1.1) rotate(-10deg);
-    box-shadow: 0 12px 30px rgba(255, 193, 7, 0.6);
-}
-
-/* Animations */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes bounceIn {
-    0% {
-        transform: scale(0);
-    }
-    50% {
-        transform: scale(1.1);
-    }
-    100% {
-        transform: scale(1);
-    }
-}
+    dis

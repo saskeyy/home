@@ -2,11 +2,15 @@
   "rewrites": [
     {
       "source": "/homeplaner/:path*",
-      "destination": "https://saskey.me/:path*"
+      "destination": "/homeplaner/:path*"
     },
     {
       "source": "/homeplaner",
-      "destination": "https://saskey.me"
+      "destination": "/homeplaner/"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/:path*"
     }
   ]
 }

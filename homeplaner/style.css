@@ -495,14 +495,14 @@ header h1:hover {
     box-shadow: 0 4px 15px rgba(107, 163, 216, 0.3);
     transition: all 0.3s ease;
     z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
+    padding: 0;
+    line-height: 0.8;
 }
 
 .back-btn.active {
     display: flex;
+    align-items: center;
+    justify-content: center;
     animation: fadeIn 0.3s ease;
 }
 

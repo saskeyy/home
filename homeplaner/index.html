@@ -1,15 +1,109 @@
 <!DOCTYPE html>
-<html>
+<html lang="de">
 <head>
-    <meta charset='utf-8'>
-    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Homeplaner</title>
-    <meta name='viewport' content='width=device-width, initial-scale=1'>
-    <link rel='stylesheet' type='text/css' media='screen' href='/homeplaner/style.css'>
-    <script src='/homeplaner/script.js'></script>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    Hallo test
+    <header>
+        <h1>Homeplaner</h1>
+        <div class="datetime">
+            <div id="time"></div>
+            <div id="date"></div>
+        </div>
+    </header>
+
+    <main id="main-container">
+        <!-- Standard Ansicht -->
+        <div id="overview" class="overview active">
+            <div class="card" id="card-essensplan" data-section="essensplan">
+                <h2>Essensplan</h2>
+                <p>Plane deine Mahlzeiten für die Woche</p>
+            </div>
+            <div class="card" id="card-putzplan" data-section="putzplan">
+                <h2>Putzplan</h2>
+                <p>Halte dein Zuhause sauber</p>
+            </div>
+            <div class="card" id="card-wochenendplan" data-section="wochenendplan">
+                <h2>Wochenendplan</h2>
+                <p>Plane deine Freizeitaktivitäten</p>
+            </div>
+        </div>
+
+        <!-- Essensplan Ansicht -->
+        <div id="essensplan-view" class="section-view">
+            <h2>Essensplan</h2>
+            <div class="week-container" id="essensplan-week">
+                <div class="day-box" data-day="mo" draggable="false">
+                    <h3>Mo</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="di" draggable="false">
+                    <h3>Di</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="mi" draggable="false">
+                    <h3>Mi</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="do" draggable="false">
+                    <h3>Do</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="fr" draggable="false">
+                    <h3>Fr</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="sa" draggable="false">
+                    <h3>Sa</h3>
+                    <div class="drop-zone"></div>
+                </div>
+                <div class="day-box" data-day="so" draggable="false">
+                    <h3>So</h3>
+                    <div class="drop-zone"></div>
+                </div>
+            </div>
+            <div class="food-pool" id="food-pool"></div>
+            <button class="save-btn" id="save-essensplan">Speichern</button>
+        </div>
+
+        <!-- Putzplan Ansicht -->
+        <div id="putzplan-view" class="section-view">
+            <h2>Putzplan</h2>
+            <div class="week-container" id="putzplan-week"></div>
+            <button class="save-btn" id="save-putzplan">Speichern</button>
+        </div>
+
+        <!-- Wochenendplan Ansicht -->
+        <div id="wochenendplan-view" class="section-view">
+            <h2>Wochenendplan</h2>
+            <div class="input-container">
+                <input type="text" id="aktivitaet-input" placeholder="Aktivität">
+                <input type="text" id="wo-input" placeholder="Wo?">
+                <input type="text" id="link-input" placeholder="Link (z.B. Google Maps)">
+                <button id="add-aktivitaet">Hinzufügen</button>
+            </div>
+            <div class="aktivitaeten-liste">
+                <table id="aktivitaeten-table">
+                    <thead>
+                        <tr>
+                            <th>Aktivität</th>
+                            <th>Wo?</th>
+                            <th>Link</th>
+                            <th>Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aktivitaeten-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Zurück Button -->
+        <button id="back-btn" class="back-btn">←</button>
+    </main>
+
+    <script src="script.js"></script>
 </body>
 </html>
-

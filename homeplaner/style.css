@@ -654,4 +654,234 @@ header h1:hover {
     pointer-events: none;
 }
 
+/* ==================== MOBILE RESPONSIVE ==================== */
+@media screen and (max-width: 768px) {
+    body {
+        padding: 10px;
+    }
 
+    /* Header */
+    header {
+        padding: 15px 20px;
+        flex-direction: column;
+        gap: 15px;
+        text-align: center;
+    }
+
+    .header-left {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    header h1 {
+        font-size: 1.8rem;
+    }
+
+    .mofusand-img {
+        height: 5rem;
+    }
+
+    .datetime {
+        text-align: center;
+    }
+
+    #time {
+        font-size: 1.4rem;
+    }
+
+    #date {
+        font-size: 0.9rem;
+    }
+
+    /* Overview Cards */
+    .overview {
+        grid-template-columns: 1fr;
+        gap: 20px;
+        padding: 20px 10px;
+    }
+
+    .card {
+        padding: 30px 20px;
+        min-height: 250px;
+    }
+
+    .card-img {
+        width: 100px;
+        height: 100px;
+    }
+
+    .card h2 {
+        font-size: 1.8rem;
+    }
+
+    .card p {
+        font-size: 1rem;
+    }
+
+    /* Section Views */
+    .section-view {
+        padding: 20px 15px;
+    }
+
+    .section-view h2 {
+        font-size: 1.8rem;
+        margin-bottom: 20px;
+    }
+
+    /* Week Container - Stacked Layout */
+    .week-container {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .day-box {
+        min-height: auto;
+        padding: 12px;
+    }
+
+    .day-box h3 {
+        font-size: 1.1rem;
+    }
+
+    .drop-zone {
+        min-height: 60px;
+    }
+
+    /* Custom Food Input */
+    .custom-food-input {
+        flex-direction: column;
+        padding: 15px;
+        gap: 10px;
+    }
+
+    .custom-food-input button {
+        width: 100%;
+        padding: 12px;
+    }
+
+    /* Food Pool */
+    .food-pool {
+        padding: 15px;
+        gap: 10px;
+    }
+
+    .food-item {
+        padding: 10px 15px;
+        font-size: 0.9rem;
+    }
+
+    .dropped-item {
+        font-size: 0.85rem;
+        padding: 6px 12px;
+    }
+
+    /* Wochenendplan Input */
+    .input-container {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .input-container input {
+        padding: 12px;
+        font-size: 0.95rem;
+    }
+
+    .input-container button {
+        padding: 12px;
+    }
+
+    /* Tabelle Responsive */
+    .aktivitaeten-liste {
+        overflow-x: auto;
+    }
+
+    .aktivitaeten-liste table {
+        display: block;
+        border-spacing: 5px;
+    }
+
+    .aktivitaeten-liste thead {
+        display: none;
+    }
+
+    .aktivitaeten-liste tr {
+        display: block;
+        margin-bottom: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        padding: 10px;
+    }
+
+    .aktivitaeten-liste td {
+        display: block;
+        padding: 8px 10px;
+        background: transparent;
+        text-align: left;
+        border: none;
+    }
+
+    .aktivitaeten-liste td::before {
+        content: attr(data-label);
+        font-weight: bold;
+        color: #6ba3d8;
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    /* Save Button */
+    .save-btn {
+        padding: 12px 30px;
+        font-size: 1rem;
+    }
+
+    /* Back Button */
+    .back-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 1.5rem;
+        top: 15px;
+        left: 15px;
+    }
+
+    /* Password Box */
+    .password-box {
+        padding: 30px 20px;
+        width: 95%;
+    }
+
+    .password-logo {
+        width: 80px;
+        height: 80px;
+    }
+
+    .password-box h2 {
+        font-size: 1.8rem;
+    }
+
+    .password-box p {
+        font-size: 1rem;
+    }
+
+    .password-box input {
+        padding: 12px 15px;
+        font-size: 1rem;
+    }
+
+    .password-box button {
+        padding: 12px;
+        font-size: 1rem;
+    }
+
+    /* Disable hover effects on mobile */
+    .card:hover {
+        transform: none;
+    }
+
+    .save-btn:hover:not(.saving) {
+        transform: none;
+    }
+
+    .back-btn:hover {
+        transform: none;
+    }
+}

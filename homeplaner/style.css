@@ -598,44 +598,30 @@ header h1:hover {
         min-width: 100%;
     }
 
-    .aktivitaeten-liste {
-        padding: 0;
-        margin-bottom: 30px;
-    }
-
-    .aktivitaeten-liste table {
-        width: 100%;
-        border-spacing: 0;
-        display: block;
-    }
-
     .aktivitaeten-liste thead {
         display: none;
     }
 
-    .aktivitaeten-liste tbody {
+    .aktivitaeten-liste,
+    .aktivitaeten-liste tbody,
+    .aktivitaeten-liste tr,
+    .aktivitaeten-liste td {
         display: block;
         width: 100%;
     }
 
     .aktivitaeten-liste tr {
-        display: block;
         margin-bottom: 15px;
         background: #f8f9fa;
-        border-radius: 15px;
-        padding: 20px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        width: 100%;
+        border-radius: 10px;
+        padding: 15px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
     .aktivitaeten-liste td {
-        display: block;
-        padding: 10px 0;
-        background: transparent;
         text-align: left;
+        padding: 8px 0;
         border: none;
-        word-wrap: break-word;
-        width: 100%;
     }
 
     .aktivitaeten-liste td::before {
@@ -644,13 +630,11 @@ header h1:hover {
         color: #6ba3d8;
         display: block;
         margin-bottom: 5px;
-        font-size: 0.9rem;
     }
 
-    .aktivitaeten-liste .delete-btn {
+    .delete-btn {
         width: 100%;
         margin-top: 10px;
-        padding: 12px;
     }
 
     .save-btn {

@@ -30,6 +30,20 @@ function waitForFirebase() {
     });
 }
 
+// ==================== SAVE BUTTON ANIMATION ====================
+function animateSaveButton(button) {
+    const originalText = button.textContent;
+    button.innerHTML = '<span>Gespeichert!</span>';
+    button.classList.add('saving');
+    button.disabled = true;
+    
+    setTimeout(() => {
+        button.classList.remove('saving');
+        button.disabled = false;
+        button.innerHTML = originalText;
+    }, 3000);
+}
+
 // ==================== ZEIT & DATUM ====================
 function updateDateTime() {
     const now = new Date();
@@ -222,7 +236,8 @@ document.getElementById('food-pool').addEventListener('drop', e => {
     }
 });
 
-document.getElementById('save-essensplan').addEventListener('click', async () => {
+document.getElementById('save-essensplan').addEventListener('click', async (e) => {
+    const button = e.target;
     const docRef = doc(db, 'homeplaner', 'essensplan');
     const docSnap = await getDoc(docRef);
     const currentFoodPool = docSnap.exists() ? docSnap.data().foodPool : get10RandomEssen();
@@ -232,7 +247,8 @@ document.getElementById('save-essensplan').addEventListener('click', async () =>
         planData: essensplanData,
         foodPool: currentFoodPool
     });
-    alert('Essensplan gespeichert und für alle sichtbar!');
+    
+    animateSaveButton(button);
 });
 
 // ==================== PUTZPLAN ====================
@@ -337,9 +353,10 @@ async function initPutzplan() {
     });
 }
 
-document.getElementById('save-putzplan').addEventListener('click', async () => {
+document.getElementById('save-putzplan').addEventListener('click', async (e) => {
+    const button = e.target;
     await setDoc(doc(db, 'homeplaner', 'putzplan'), putzplanData);
-    alert('Putzplan gespeichert und für alle sichtbar!');
+    animateSaveButton(button);
 });
 
 // ==================== WOCHENENDPLAN ====================
@@ -410,14 +427,13 @@ document.getElementById('add-aktivitaet').addEventListener('click', () => {
         document.getElementById('link-input').value = '';
         
         initWochenendplan();
-    } else {
-        alert('Bitte fülle mindestens Aktivität und Wo aus!');
     }
 });
 
-document.getElementById('save-wochenendplan').addEventListener('click', async () => {
+document.getElementById('save-wochenendplan').addEventListener('click', async (e) => {
+    const button = e.target;
     await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
-    alert('Wochenendplan gespeichert und für alle sichtbar!');
+    animateSaveButton(button);
 });
 
 // ==================== ECHTZEIT UPDATES ====================

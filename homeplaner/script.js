@@ -8,7 +8,6 @@ const essenListe = [
     "Sushi Bowl", "Burger & Pommes", "Lasagne", "Salat mit Tofu"
 ];
 
-const raeume = ["Schlafzimmer", "Wohnzimmer mit Balkon", "Flur", "Bad", "Küche"];
 const extraAufgaben = ["Wäsche gemacht?", "Spülmaschine?"];
 
 let db;
@@ -446,7 +445,7 @@ document.getElementById('food-pool').addEventListener('drop', async (e) => {
                 foodItem.classList.add('custom');
             }
             foodItem.draggable = true;
-            foodItem.textContent = essen;
+            foodItem.textContent = essenText;
             foodItem.addEventListener('dragstart', dragStart);
             foodItem.addEventListener('dragend', dragEnd);
             foodPool.appendChild(foodItem);
@@ -512,20 +511,40 @@ document.getElementById('save-essensplan').addEventListener('click', async (e) =
 
 // ==================== PUTZPLAN ====================
 function generatePutzplan() {
-    const days = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
-    const tasks = {};
-    const shuffledRaeume = [...raeume].sort(() => Math.random() - 0.5);
+    const tasks = {
+        'mo': 'Schlafzimmer + Flur',
+        'di': '',
+        'mi': '',
+        'do': 'Wohnzimmer',
+        'fr': 'Küche',
+        'sa': '',
+        'so': 'Bad'
+    };
     
-    for (let i = 0; i < 5; i++) {
-        tasks[days[i]] = shuffledRaeume[i];
-    }
+    // Zufällig Extra-Aufgaben verteilen
+    const availableDays = ['mo', 'di', 'mi', 'do', 'fr', 'sa']; // Sonntag ausgeschlossen (Bad + keine Wäsche)
     
-    days.forEach(day => {
-        if (Math.random() > 0.5) {
-            const extraTask = extraAufgaben[Math.floor(Math.random() * extraAufgaben.length)];
-            tasks[day] = tasks[day] ? `${tasks[day]} + ${extraTask}` : extraTask;
+    // Anzahl der Extra-Aufgaben die verteilt werden (zwischen 2-4)
+    const numExtraTasks = Math.floor(Math.random() * 3) + 2;
+    
+    // Mische verfügbare Tage
+    const shuffledDays = [...availableDays].sort(() => Math.random() - 0.5);
+    
+    for (let i = 0; i < numExtraTasks && i < shuffledDays.length; i++) {
+        const day = shuffledDays[i];
+        const extraTask = extraAufgaben[Math.floor(Math.random() * extraAufgaben.length)];
+        
+        // Regel: Wäsche nicht am Sonntag (wegen Bad)
+        if (extraTask === 'Wäsche gemacht?' && day === 'so') {
+            continue;
         }
-    });
+        
+        if (tasks[day]) {
+            tasks[day] = `${tasks[day]} + ${extraTask}`;
+        } else {
+            tasks[day] = extraTask;
+        }
+    }
     
     return tasks;
 }
@@ -610,7 +629,7 @@ async function initPutzplan() {
                     dayBox.classList.add('completed');
                 }
             });
-        } else {
+        } else if (isPastDay) {
             // Vergangene Tage: nicht klickbar
             dayBox.style.cursor = 'not-allowed';
             dayBox.style.opacity = '0.7';

@@ -496,7 +496,7 @@ header h1:hover {
     transition: all 0.3s ease;
     z-index: 100;
     padding: 0;
-    line-height: 0.6;
+    line-height: 0.5;
 }
 
 .back-btn.active {
@@ -897,3 +897,4 @@ header h1:hover {
         transform: none;
     }
 }
+

@@ -793,15 +793,22 @@ header h1:hover {
     /* Tabelle Responsive */
     .aktivitaeten-liste {
         overflow-x: auto;
+        width: 100%;
     }
 
     .aktivitaeten-liste table {
         display: block;
         border-spacing: 5px;
+        width: 100%;
     }
 
     .aktivitaeten-liste thead {
         display: none;
+    }
+
+    .aktivitaeten-liste tbody {
+        display: block;
+        width: 100%;
     }
 
     .aktivitaeten-liste tr {
@@ -811,6 +818,7 @@ header h1:hover {
         border-radius: 10px;
         padding: 10px;
         width: 100%;
+        box-sizing: border-box;
     }
 
     .aktivitaeten-liste td {
@@ -819,6 +827,9 @@ header h1:hover {
         background: transparent;
         text-align: left;
         border: none;
+        width: 100%;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
 
     .aktivitaeten-liste td::before {

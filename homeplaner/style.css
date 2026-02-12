@@ -38,6 +38,7 @@ header h1 {
     height: 2.5rem;
     width: auto;
     border-radius: 8px;
+    margin-top: 5px;
     animation: float 3s ease-in-out infinite;
 }
 

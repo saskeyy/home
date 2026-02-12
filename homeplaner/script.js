@@ -64,6 +64,15 @@ const cards = document.querySelectorAll('.card');
 const backBtn = document.getElementById('back-btn');
 const overview = document.getElementById('overview');
 
+// Zurück-Funktion
+function goBackToOverview() {
+    document.querySelectorAll('.section-view').forEach(view => {
+        view.classList.remove('active');
+    });
+    overview.classList.add('active');
+    backBtn.classList.remove('active');
+}
+
 cards.forEach(card => {
     card.addEventListener('click', () => {
         const section = card.dataset.section;
@@ -73,12 +82,24 @@ cards.forEach(card => {
     });
 });
 
-backBtn.addEventListener('click', () => {
-    document.querySelectorAll('.section-view').forEach(view => {
-        view.classList.remove('active');
-    });
-    overview.classList.add('active');
-    backBtn.classList.remove('active');
+backBtn.addEventListener('click', goBackToOverview);
+
+// Homeplaner-Überschrift klickbar
+document.querySelector('header h1').addEventListener('click', goBackToOverview);
+
+// Klick außerhalb der Section-View
+document.addEventListener('click', (e) => {
+    const sectionViews = document.querySelectorAll('.section-view.active');
+    if (sectionViews.length > 0) {
+        const activeView = sectionViews[0];
+        const backButton = document.getElementById('back-btn');
+        const headerTitle = document.querySelector('header h1');
+        
+        // Prüfe ob Klick außerhalb der aktiven View und nicht auf Back-Button oder Titel
+        if (!activeView.contains(e.target) && e.target !== backButton && e.target !== headerTitle) {
+            goBackToOverview();
+        }
+    }
 });
 
 // ==================== HELPER FUNCTIONS ====================

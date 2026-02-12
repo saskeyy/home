@@ -1,902 +1,768 @@
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+// ==================== DATEN ====================
+const essenListe = [
+    "Essen1", "Essen2", "Essen3", "Essen4", "Essen5", "Essen6", "Essen7",
+    "Essen8", "Essen9", "Essen10", "Essen11", "Essen12", "Essen13",
+    "Pasta Bolognese", "Pizza Margherita", "Gemüsecurry", "Chili sin Carne",
+    "Sushi Bowl", "Burger & Pommes", "Lasagne", "Salat mit Tofu"
+];
+
+const extraAufgaben = ["Wäsche gemacht?", "Spülmaschine?"];
+
+let db;
+let essensplanData = {};
+let putzplanData = {};
+let wochenendplanData = [];
+let customFoodIdeas = [];
+let currentWeek = getWeekNumber(new Date());
+let isUpdatingEssensplan = false;
+
+// ==================== FIREBASE INIT ====================
+function waitForFirebase() {
+    return new Promise((resolve) => {
+        const checkFirebase = setInterval(() => {
+            if (window.firebaseDB) {
+                clearInterval(checkFirebase);
+                db = window.firebaseDB;
+                resolve();
+            }
+        }, 100);
+    });
 }
 
-body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-    min-height: 100vh;
-    padding: 20px;
+// ==================== SAVE BUTTON ANIMATION ====================
+function animateSaveButton(button) {
+    const originalText = button.textContent;
+    button.innerHTML = '<span>Gespeichert!</span>';
+    button.classList.add('saving');
+    button.disabled = true;
+    
+    setTimeout(() => {
+        button.classList.remove('saving');
+        button.disabled = false;
+        button.innerHTML = originalText;
+    }, 3000);
 }
 
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: white;
-    padding: 20px 40px;
-    border-radius: 20px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-    margin-bottom: 30px;
-    animation: slideDown 0.5s ease;
+// ==================== ZEIT & DATUM ====================
+function updateDateTime() {
+    const now = new Date();
+    const timeString = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const dateString = now.toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    
+    document.getElementById('time').textContent = timeString;
+    document.getElementById('date').textContent = dateString;
 }
 
-.header-left {
-    display: flex;
-    align-items: center;
-    gap: 15px;
+updateDateTime();
+setInterval(updateDateTime, 1000);
+
+// ==================== NAVIGATION ====================
+const cards = document.querySelectorAll('.card');
+const backBtn = document.getElementById('back-btn');
+const overview = document.getElementById('overview');
+
+// Zurück-Funktion
+function goBackToOverview() {
+    document.querySelectorAll('.section-view').forEach(view => {
+        view.classList.remove('active');
+    });
+    overview.classList.add('active');
+    backBtn.classList.remove('active');
 }
 
-header h1 {
-    color: #6ba3d8;
-    font-size: 2.5rem;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
+cards.forEach(card => {
+    card.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const section = card.dataset.section;
+        overview.classList.remove('active');
+        document.getElementById(`${section}-view`).classList.add('active');
+        backBtn.classList.add('active');
+    });
+});
 
-header h1:hover {
-    color: #5a92c7;
-    transform: scale(1.05);
-}
+backBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    goBackToOverview();
+});
 
-.mofusand-img {
-    height: 7.5rem;
-    width: auto;
-    border-radius: 8px;
-    margin-top: 8px;
-    animation: float 3s ease-in-out infinite;
-}
+// Homeplaner-Überschrift klickbar
+document.querySelector('header h1').addEventListener('click', (e) => {
+    e.stopPropagation();
+    goBackToOverview();
+});
 
-@keyframes float {
-    0%, 100% {
-        transform: translateY(0px);
+// Klick außerhalb der Section-View
+document.addEventListener('click', (e) => {
+    const sectionViews = document.querySelectorAll('.section-view.active');
+    if (sectionViews.length > 0) {
+        const activeView = sectionViews[0];
+        const backButton = document.getElementById('back-btn');
+        
+        // Prüfe ob Klick außerhalb der aktiven View und nicht auf Back-Button
+        if (!activeView.contains(e.target) && e.target !== backButton) {
+            goBackToOverview();
+        }
     }
-    50% {
-        transform: translateY(-10px);
+});
+
+// ==================== HELPER FUNCTIONS ====================
+function getWeekNumber(date) {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function getMondayOfWeek() {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(today.setDate(diff));
+}
+
+function addDays(date, days) {
+    const result = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result;
+}
+
+function get10RandomEssen() {
+    const shuffled = [...essenListe].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 10);
+}
+
+// ==================== ESSENSPLAN ====================
+async function loadEssensplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'essensplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.week === currentWeek) {
+            essensplanData = data.planData || {};
+            customFoodIdeas = data.customIdeas || [];
+            return data.foodPool || get10RandomEssen();
+        }
     }
+    
+    essensplanData = {};
+    customFoodIdeas = [];
+    const newFoodPool = get10RandomEssen();
+    await setDoc(docRef, {
+        week: currentWeek,
+        planData: {},
+        foodPool: newFoodPool,
+        customIdeas: []
+    });
+    return newFoodPool;
 }
 
-.datetime {
-    text-align: right;
+async function initEssensplan() {
+    const foodPool = document.getElementById('food-pool');
+    foodPool.innerHTML = '';
+    
+    const randomEssen = await loadEssensplanFromFirebase();
+    const usedEssen = Object.values(essensplanData).flat();
+    
+    const allAvailableFood = [...randomEssen, ...customFoodIdeas];
+    const availableEssen = allAvailableFood.filter(essen => !usedEssen.includes(essen));
+    
+    availableEssen.forEach(essen => {
+        const foodItem = document.createElement('div');
+        foodItem.className = 'food-item';
+        if (customFoodIdeas.includes(essen)) {
+            foodItem.classList.add('custom');
+        }
+        foodItem.draggable = true;
+        foodItem.textContent = essen;
+        foodItem.addEventListener('dragstart', dragStart);
+        foodItem.addEventListener('dragend', dragEnd);
+        foodPool.appendChild(foodItem);
+    });
+    
+    loadEssensplan();
 }
 
-#time {
-    font-size: 1.8rem;
-    font-weight: bold;
-    color: #ff9ec7;
+function loadEssensplan() {
+    const days = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
+    days.forEach(day => {
+        const dropZone = document.querySelector(`.day-box[data-day="${day}"] .drop-zone`);
+        dropZone.innerHTML = '';
+        
+        if (essensplanData[day]) {
+            essensplanData[day].forEach(essen => {
+                const item = document.createElement('div');
+                item.className = 'dropped-item';
+                item.draggable = true;
+                item.textContent = essen;
+                item.addEventListener('dragstart', dragStart);
+                item.addEventListener('dragend', dragEnd);
+                dropZone.appendChild(item);
+            });
+        }
+    });
 }
 
-#date {
-    font-size: 1rem;
-    color: #666;
-    margin-top: 5px;
+let draggedElement = null;
+
+function dragStart(e) {
+    draggedElement = e.target;
+    e.target.classList.add('dragging');
 }
 
-#main-container {
-    position: relative;
-    min-height: 70vh;
+function dragEnd(e) {
+    e.target.classList.remove('dragging');
 }
 
-/* Overview Cards */
-.overview {
-    display: none;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 40px;
-    max-width: 1400px;
-    margin: 0 auto;
-    padding: 40px 20px;
-    animation: fadeIn 0.5s ease;
+// ==================== TOUCH SUPPORT FÜR MOBILE ====================
+let selectedFoodItem = null;
+
+function setupTouchSupport() {
+    // Touch für Food Items im Pool
+    document.addEventListener('click', (e) => {
+        const foodItem = e.target.closest('.food-item');
+        const droppedItem = e.target.closest('.dropped-item');
+        const dayBox = e.target.closest('.day-box');
+        const foodPool = e.target.closest('.food-pool');
+        
+        // Wenn Food-Item angeklickt
+        if (foodItem && !selectedFoodItem) {
+            selectedFoodItem = foodItem;
+            foodItem.style.transform = 'scale(1.1)';
+            foodItem.style.boxShadow = '0 0 20px rgba(107, 163, 216, 0.8)';
+            
+            // Highlight alle day-boxes
+            document.querySelectorAll('.day-box').forEach(box => {
+                box.style.background = '#e3f2fd';
+                box.style.border = '3px dashed #6ba3d8';
+            });
+            
+            return;
+        }
+        
+        // Wenn Dropped-Item angeklickt
+        if (droppedItem && !selectedFoodItem) {
+            selectedFoodItem = droppedItem;
+            droppedItem.style.transform = 'scale(1.1)';
+            droppedItem.style.boxShadow = '0 0 20px rgba(107, 163, 216, 0.8)';
+            
+            // Highlight Food Pool und day-boxes
+            const pool = document.getElementById('food-pool');
+            pool.style.background = '#e3f2fd';
+            pool.style.border = '3px dashed #6ba3d8';
+            
+            document.querySelectorAll('.day-box').forEach(box => {
+                box.style.background = '#e3f2fd';
+                box.style.border = '3px dashed #6ba3d8';
+            });
+            
+            return;
+        }
+        
+        // Wenn Day-Box angeklickt und Item ausgewählt
+        if (dayBox && selectedFoodItem) {
+            e.stopPropagation();
+            const day = dayBox.dataset.day;
+            const essenText = selectedFoodItem.textContent;
+            
+            isUpdatingEssensplan = true;
+            
+            if (selectedFoodItem.classList.contains('food-item')) {
+                // Aus Pool in Tag
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+                selectedFoodItem.remove();
+            } else if (selectedFoodItem.classList.contains('dropped-item')) {
+                // Von Tag zu anderem Tag
+                const oldDayBox = selectedFoodItem.closest('.day-box');
+                if (oldDayBox) {
+                    const oldDay = oldDayBox.dataset.day;
+                    essensplanData[oldDay] = essensplanData[oldDay].filter(e => e !== essenText);
+                }
+                
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+            }
+            
+            loadEssensplan();
+            resetTouchSelection();
+            isUpdatingEssensplan = false;
+            return;
+        }
+        
+        // Wenn Food-Pool angeklickt und Dropped-Item ausgewählt
+        if (foodPool && selectedFoodItem && selectedFoodItem.classList.contains('dropped-item')) {
+            e.stopPropagation();
+            
+            isUpdatingEssensplan = true;
+            const dayBox = selectedFoodItem.closest('.day-box');
+            if (dayBox) {
+                const day = dayBox.dataset.day;
+                const essenText = selectedFoodItem.textContent;
+                
+                // Entferne aus essensplanData
+                if (essensplanData[day]) {
+                    essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+                }
+                
+                // Füge zurück zum Pool
+                const foodItem = document.createElement('div');
+                foodItem.className = 'food-item';
+                if (customFoodIdeas.includes(essenText)) {
+                    foodItem.classList.add('custom');
+                }
+                foodItem.draggable = true;
+                foodItem.textContent = essenText;
+                foodItem.addEventListener('dragstart', dragStart);
+                foodItem.addEventListener('dragend', dragEnd);
+                foodPool.appendChild(foodItem);
+                
+                loadEssensplan();
+            }
+            
+            resetTouchSelection();
+            isUpdatingEssensplan = false;
+            return;
+        }
+        
+        // Wenn woanders geklickt -> Auswahl zurücksetzen
+        if (selectedFoodItem) {
+            resetTouchSelection();
+        }
+    });
 }
 
-.overview.active {
-    display: grid;
-}
-
-.card {
-    background: white;
-    padding: 50px 40px;
-    border-radius: 30px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-    cursor: pointer;
-    transition: all 0.3s ease;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 400px;
-}
-
-.card-img {
-    width: 150px;
-    height: 150px;
-    object-fit: cover;
-    border-radius: 20px;
-    margin-bottom: 25px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-}
-
-.card:nth-child(1) {
-    border-top: 8px solid #6ba3d8;
-}
-
-.card:nth-child(2) {
-    border-top: 8px solid #ff9ec7;
-}
-
-.card:nth-child(3) {
-    border-top: 8px solid #b4e7a1;
-}
-
-.card:hover {
-    transform: translateY(-15px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-}
-
-.card h2 {
-    font-size: 2.5rem;
-    margin-bottom: 20px;
-    color: #333;
-}
-
-.card:nth-child(1) h2 {
-    color: #6ba3d8;
-}
-
-.card:nth-child(2) h2 {
-    color: #ff9ec7;
-}
-
-.card:nth-child(3) h2 {
-    color: #b4e7a1;
-}
-
-.card p {
-    color: #666;
-    font-size: 1.2rem;
-}
-
-/* Section Views */
-.section-view {
-    display: none;
-    animation: fadeIn 0.5s ease;
-    background: white;
-    padding: 40px;
-    border-radius: 25px;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-    position: relative;
-}
-
-.section-view.active {
-    display: block;
-}
-
-.section-view h2 {
-    text-align: center;
-    font-size: 2.5rem;
-    margin-bottom: 30px;
-    color: #6ba3d8;
-}
-
-/* Week Container */
-.week-container {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 15px;
-    margin-bottom: 30px;
-}
-
-.day-box {
-    background: #f8f9fa;
-    border-radius: 15px;
-    padding: 15px;
-    min-height: 150px;
-    border: 3px solid #e0e0e0;
-    transition: all 0.3s ease;
-}
-
-.day-box h3 {
-    text-align: center;
-    color: #6ba3d8;
-    margin-bottom: 10px;
-    font-size: 1.2rem;
-}
-
-.drop-zone {
-    min-height: 100px;
-    border: 2px dashed #ddd;
-    border-radius: 10px;
-    padding: 10px;
-    transition: all 0.3s ease;
-}
-
-.drop-zone.drag-over {
-    background: #e3f2fd;
-    border-color: #6ba3d8;
-}
-
-/* Custom Food Input */
-.custom-food-input {
-    display: flex;
-    gap: 15px;
-    margin-bottom: 20px;
-    padding: 20px;
-    background: #f0f8ff;
-    border-radius: 15px;
-    border: 2px dashed #6ba3d8;
-}
-
-.custom-food-input input {
-    flex: 1;
-    padding: 15px;
-    border: 2px solid #6ba3d8;
-    border-radius: 15px;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-}
-
-.custom-food-input input:focus {
-    outline: none;
-    border-color: #5a92c7;
-    box-shadow: 0 0 10px rgba(107, 163, 216, 0.3);
-}
-
-.custom-food-input button {
-    padding: 15px 30px;
-    background: linear-gradient(135deg, #6ba3d8 0%, #5a92c7 100%);
-    color: white;
-    border: none;
-    border-radius: 15px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    white-space: nowrap;
-}
-
-.custom-food-input button:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 5px 15px rgba(107, 163, 216, 0.4);
-}
-
-/* Food Items */
-.food-pool {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 15px;
-    margin-bottom: 30px;
-    padding: 20px;
-    background: #f8f9fa;
-    border-radius: 15px;
-}
-
-.food-item {
-    background: linear-gradient(135deg, #ffd6e8 0%, #ffb6d9 100%);
-    padding: 12px 20px;
-    border-radius: 20px;
-    cursor: move;
-    font-weight: 500;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
-    transition: all 0.3s ease;
-}
-
-.food-item:hover {
-    transform: scale(1.05);
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
-}
-
-.food-item.dragging {
-    opacity: 0.5;
-}
-
-.food-item.custom {
-    background: linear-gradient(135deg, #c3e0ff 0%, #a5d0ff 100%);
-    border: 2px solid #6ba3d8;
-}
-
-.dropped-item {
-    background: linear-gradient(135deg, #b4e7a1 0%, #a0d98f 100%);
-    padding: 8px 15px;
-    border-radius: 15px;
-    margin: 5px 0;
-    font-size: 0.9rem;
-    cursor: move;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-}
-
-/* Putzplan Spezifisch */
-#putzplan-view .day-box {
-    cursor: pointer;
-    position: relative;
-}
-
-#putzplan-view .day-box .task {
-    background: #fff3cd;
-    padding: 10px;
-    border-radius: 10px;
-    margin-top: 10px;
-    font-size: 0.9rem;
-    text-align: center;
-    border: 2px solid #ffc107;
-}
-
-#putzplan-view .day-box.completed {
-    background: #d4edda;
-    border-color: #28a745;
-}
-
-#putzplan-view .day-box.missed {
-    background: #f8d7da;
-    border-color: #dc3545;
-}
-
-/* Wochenendplan */
-.input-container {
-    display: grid;
-    grid-template-columns: 2fr 2fr 3fr 1fr;
-    gap: 15px;
-    margin-bottom: 30px;
-}
-
-.input-container input {
-    padding: 15px;
-    border: 2px solid #e0e0e0;
-    border-radius: 15px;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-}
-
-.input-container input:focus {
-    outline: none;
-    border-color: #6ba3d8;
-}
-
-.input-container button {
-    background: linear-gradient(135deg, #6ba3d8 0%, #5a92c7 100%);
-    color: white;
-    border: none;
-    border-radius: 15px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.input-container button:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 5px 15px rgba(107, 163, 216, 0.4);
-}
-
-.aktivitaeten-liste {
-    margin-bottom: 30px;
-}
-
-.aktivitaeten-liste table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 15px 10px;
-}
-
-.aktivitaeten-liste th {
-    background: linear-gradient(135deg, #ff9ec7 0%, #ff8ab8 100%);
-    color: white;
-    padding: 15px 20px;
-    text-align: left;
-    border-radius: 10px;
-}
-
-.aktivitaeten-liste td {
-    padding: 15px 20px;
-    background: #f8f9fa;
-    border-radius: 8px;
-}
-
-.aktivitaeten-liste tr:hover td {
-    background: #e9ecef;
-}
-
-.aktivitaeten-liste a {
-    color: #6ba3d8;
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.aktivitaeten-liste a:hover {
-    text-decoration: underline;
-}
-
-.delete-btn {
-    background: #dc3545;
-    color: white;
-    border: none;
-    padding: 8px 15px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: bold;
-    transition: all 0.3s ease;
-}
-
-.delete-btn:hover {
-    background: #c82333;
-    transform: scale(1.05);
-}
-
-/* Save Button */
-.save-btn {
-    display: block;
-    margin: 0 auto;
-    padding: 15px 40px;
-    background: linear-gradient(135deg, #b4e7a1 0%, #a0d98f 100%);
-    color: #333;
-    border: none;
-    border-radius: 20px;
-    font-size: 1.2rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.save-btn:hover:not(.saving) {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 20px rgba(180, 231, 161, 0.4);
-}
-
-.save-btn.saving {
-    cursor: not-allowed;
-    background: #d0d0d0;
-    color: #666;
-    position: relative;
-}
-
-.save-btn.saving::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
-    width: 0;
-    background: linear-gradient(135deg, #b4e7a1 0%, #a0d98f 100%);
-    border-radius: 20px;
-    animation: fillButton 3s ease-in-out forwards;
-}
-
-@keyframes fillButton {
-    0% {
-        width: 0;
+function resetTouchSelection() {
+    if (selectedFoodItem) {
+        selectedFoodItem.style.transform = '';
+        selectedFoodItem.style.boxShadow = '';
+        selectedFoodItem = null;
     }
-    100% {
-        width: 100%;
-    }
+    
+    // Entferne alle Highlights
+    document.querySelectorAll('.day-box').forEach(box => {
+        box.style.background = '';
+        box.style.border = '';
+    });
+    
+    const pool = document.getElementById('food-pool');
+    pool.style.background = '';
+    pool.style.border = '';
 }
 
-.save-btn.saving span {
-    position: relative;
-    z-index: 1;
+document.querySelectorAll('.drop-zone').forEach(zone => {
+    zone.addEventListener('dragover', e => {
+        e.preventDefault();
+        zone.classList.add('drag-over');
+    });
+    
+    zone.addEventListener('dragleave', () => {
+        zone.classList.remove('drag-over');
+    });
+    
+    zone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        
+        if (draggedElement) {
+            isUpdatingEssensplan = true;
+            const day = zone.closest('.day-box').dataset.day;
+            const essenText = draggedElement.textContent;
+            
+            if (draggedElement.classList.contains('food-item')) {
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+            } else if (draggedElement.classList.contains('dropped-item')) {
+                const oldDayBox = draggedElement.closest('.day-box');
+                if (oldDayBox) {
+                    const oldDay = oldDayBox.dataset.day;
+                    essensplanData[oldDay] = essensplanData[oldDay].filter(e => e !== essenText);
+                }
+                
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+            }
+            
+            loadEssensplan();
+            
+            // Sofort im Food Pool aktualisieren
+            const foodPool = document.getElementById('food-pool');
+            const usedEssen = Object.values(essensplanData).flat();
+            
+            // Entferne das Item aus dem Pool, wenn es jetzt benutzt wird
+            if (draggedElement.classList.contains('food-item')) {
+                draggedElement.remove();
+            }
+            
+            isUpdatingEssensplan = false;
+        }
+    });
+});
+
+document.getElementById('food-pool').addEventListener('dragover', e => {
+    e.preventDefault();
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#e3f2fd';
+});
+
+document.getElementById('food-pool').addEventListener('dragleave', e => {
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#f8f9fa';
+});
+
+document.getElementById('food-pool').addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const foodPool = document.getElementById('food-pool');
+    foodPool.style.background = '#f8f9fa';
+    
+    if (draggedElement && draggedElement.classList.contains('dropped-item')) {
+        isUpdatingEssensplan = true;
+        const dayBox = draggedElement.closest('.day-box');
+        if (dayBox) {
+            const day = dayBox.dataset.day;
+            const essenText = draggedElement.textContent;
+            
+            // Entferne aus essensplanData
+            if (essensplanData[day]) {
+                essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+            }
+            
+            // Füge zurück zum Pool hinzu
+            const foodItem = document.createElement('div');
+            foodItem.className = 'food-item';
+            if (customFoodIdeas.includes(essenText)) {
+                foodItem.classList.add('custom');
+            }
+            foodItem.draggable = true;
+            foodItem.textContent = essenText;
+            foodItem.addEventListener('dragstart', dragStart);
+            foodItem.addEventListener('dragend', dragEnd);
+            foodPool.appendChild(foodItem);
+            
+            // Entferne das dropped item
+            draggedElement.remove();
+            
+            // Lade die Tage neu
+            loadEssensplan();
+        }
+        isUpdatingEssensplan = false;
+    }
+});
+
+document.getElementById('add-custom-food').addEventListener('click', async () => {
+    const input = document.getElementById('custom-food-input');
+    const customFood = input.value.trim();
+    
+    if (customFood && !customFoodIdeas.includes(customFood)) {
+        isUpdatingEssensplan = true;
+        customFoodIdeas.push(customFood);
+        
+        const docRef = doc(db, 'homeplaner', 'essensplan');
+        const docSnap = await getDoc(docRef);
+        const currentData = docSnap.exists() ? docSnap.data() : {};
+        
+        await setDoc(docRef, {
+            ...currentData,
+            customIdeas: customFoodIdeas
+        });
+        
+        input.value = '';
+        
+        // Füge nur das neue Item zum Pool hinzu
+        const foodPool = document.getElementById('food-pool');
+        const foodItem = document.createElement('div');
+        foodItem.className = 'food-item custom';
+        foodItem.draggable = true;
+        foodItem.textContent = customFood;
+        foodItem.addEventListener('dragstart', dragStart);
+        foodItem.addEventListener('dragend', dragEnd);
+        foodPool.appendChild(foodItem);
+        
+        isUpdatingEssensplan = false;
+    }
+});
+
+document.getElementById('save-essensplan').addEventListener('click', async (e) => {
+    const button = e.target;
+    const docRef = doc(db, 'homeplaner', 'essensplan');
+    const docSnap = await getDoc(docRef);
+    const currentFoodPool = docSnap.exists() ? docSnap.data().foodPool : get10RandomEssen();
+    
+    await setDoc(docRef, {
+        week: currentWeek,
+        planData: essensplanData,
+        foodPool: currentFoodPool,
+        customIdeas: customFoodIdeas
+    });
+    
+    animateSaveButton(button);
+});
+
+// ==================== PUTZPLAN ====================
+function generatePutzplan() {
+    const tasks = {
+        'mo': 'Schlafzimmer + Flur',
+        'di': '',
+        'mi': '',
+        'do': 'Wohnzimmer',
+        'fr': 'Küche',
+        'sa': '',
+        'so': 'Bad'
+    };
+    
+    // Zufällig Extra-Aufgaben verteilen
+    const availableDays = ['mo', 'di', 'mi', 'do', 'fr', 'sa']; // Sonntag ausgeschlossen (Bad + keine Wäsche)
+    
+    // Anzahl der Extra-Aufgaben die verteilt werden (zwischen 2-4)
+    const numExtraTasks = Math.floor(Math.random() * 3) + 2;
+    
+    // Mische verfügbare Tage
+    const shuffledDays = [...availableDays].sort(() => Math.random() - 0.5);
+    
+    for (let i = 0; i < numExtraTasks && i < shuffledDays.length; i++) {
+        const day = shuffledDays[i];
+        const extraTask = extraAufgaben[Math.floor(Math.random() * extraAufgaben.length)];
+        
+        // Regel: Wäsche nicht am Sonntag (wegen Bad)
+        if (extraTask === 'Wäsche gemacht?' && day === 'so') {
+            continue;
+        }
+        
+        if (tasks[day]) {
+            tasks[day] = `${tasks[day]} + ${extraTask}`;
+        } else {
+            tasks[day] = extraTask;
+        }
+    }
+    
+    return tasks;
 }
 
-/* Back Button */
-.back-btn {
-    display: none;
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    width: 50px;
-    height: 50px;
-    background: white;
-    color: #6ba3d8;
-    border: 3px solid #6ba3d8;
-    border-radius: 15px;
-    font-size: 2rem;
-    cursor: pointer;
-    box-shadow: 0 4px 15px rgba(107, 163, 216, 0.3);
-    transition: all 0.3s ease;
-    z-index: 100;
-    padding: 0;
-    line-height: 0.6;
+async function loadPutzplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'putzplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.week === currentWeek) {
+            putzplanData = data;
+            return;
+        }
+    }
+    
+    putzplanData = {
+        week: currentWeek,
+        tasks: generatePutzplan(),
+        completed: {}
+    };
+    
+    await setDoc(docRef, putzplanData);
 }
 
-.back-btn.active {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    animation: fadeIn 0.3s ease;
+async function initPutzplan() {
+    await loadPutzplanFromFirebase();
+    
+    const putzplanWeek = document.getElementById('putzplan-week');
+    putzplanWeek.innerHTML = '';
+    
+    const days = [
+        { key: 'mo', name: 'Mo', date: getMondayOfWeek() },
+        { key: 'di', name: 'Di', date: addDays(getMondayOfWeek(), 1) },
+        { key: 'mi', name: 'Mi', date: addDays(getMondayOfWeek(), 2) },
+        { key: 'do', name: 'Do', date: addDays(getMondayOfWeek(), 3) },
+        { key: 'fr', name: 'Fr', date: addDays(getMondayOfWeek(), 4) },
+        { key: 'sa', name: 'Sa', date: addDays(getMondayOfWeek(), 5) },
+        { key: 'so', name: 'So', date: addDays(getMondayOfWeek(), 6) }
+    ];
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    days.forEach(day => {
+        const dayBox = document.createElement('div');
+        dayBox.className = 'day-box';
+        dayBox.dataset.day = day.key;
+        
+        const h3 = document.createElement('h3');
+        h3.textContent = day.name;
+        dayBox.appendChild(h3);
+        
+        if (putzplanData.tasks[day.key]) {
+            const task = document.createElement('div');
+            task.className = 'task';
+            task.textContent = putzplanData.tasks[day.key];
+            dayBox.appendChild(task);
+        }
+        
+        const dayDate = new Date(day.date);
+        dayDate.setHours(0, 0, 0, 0);
+        
+        // Prüfe ob Tag in der Vergangenheit liegt
+        const isPastDay = dayDate < today;
+        
+        if (putzplanData.completed[day.key]) {
+            dayBox.classList.add('completed');
+        } else if (isPastDay && putzplanData.tasks[day.key]) {
+            dayBox.classList.add('missed');
+        }
+        
+        // Nur klickbar wenn NICHT in der Vergangenheit
+        if (!isPastDay && putzplanData.tasks[day.key]) {
+            dayBox.style.cursor = 'pointer';
+            dayBox.addEventListener('click', () => {
+                if (putzplanData.completed[day.key]) {
+                    delete putzplanData.completed[day.key];
+                    dayBox.classList.remove('completed');
+                } else {
+                    putzplanData.completed[day.key] = true;
+                    dayBox.classList.add('completed');
+                }
+            });
+        } else if (isPastDay) {
+            // Vergangene Tage: nicht klickbar
+            dayBox.style.cursor = 'not-allowed';
+            dayBox.style.opacity = '0.7';
+        }
+        
+        putzplanWeek.appendChild(dayBox);
+    });
 }
 
-.back-btn:hover {
-    background: #6ba3d8;
-    color: white;
-    transform: scale(1.1);
-    box-shadow: 0 6px 20px rgba(107, 163, 216, 0.5);
-}
+document.getElementById('save-putzplan').addEventListener('click', async (e) => {
+    const button = e.target;
+    await setDoc(doc(db, 'homeplaner', 'putzplan'), putzplanData);
+    animateSaveButton(button);
+});
 
-/* Animations */
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes slideDown {
-    from {
-        opacity: 0;
-        transform: translateY(-30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes bounceIn {
-    0% {
-        transform: scale(0);
-    }
-    50% {
-        transform: scale(1.1);
-    }
-    100% {
-        transform: scale(1);
-    }
-}
-
-/* Password Protection */
-.password-overlay {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    z-index: 9999;
-    align-items: center;
-    justify-content: center;
-}
-
-.password-box {
-    background: white;
-    padding: 50px;
-    border-radius: 30px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-    text-align: center;
-    max-width: 400px;
-    width: 90%;
-    animation: slideIn 0.5s ease;
-}
-
-@keyframes slideIn {
-    from {
-        opacity: 0;
-        transform: translateY(-50px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.password-logo {
-    width: 100px;
-    height: 100px;
-    object-fit: cover;
-    border-radius: 20px;
-    margin-bottom: 20px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
-}
-
-.password-box h2 {
-    color: #667eea;
-    font-size: 2.5rem;
-    margin-bottom: 10px;
-}
-
-.password-box p {
-    color: #666;
-    font-size: 1.1rem;
-    margin-bottom: 30px;
-}
-
-.password-box input {
-    width: 100%;
-    padding: 15px 20px;
-    border: 2px solid #e0e0e0;
-    border-radius: 15px;
-    font-size: 1.1rem;
-    margin-bottom: 20px;
-    transition: all 0.3s ease;
-}
-
-.password-box input:focus {
-    outline: none;
-    border-color: #667eea;
-    box-shadow: 0 0 15px rgba(102, 126, 234, 0.3);
-}
-
-.password-box button {
-    width: 100%;
-    padding: 15px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    border: none;
-    border-radius: 15px;
-    font-size: 1.2rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s ease;
-}
-
-.password-box button:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
-}
-
-.password-error {
-    display: none;
-    margin-top: 15px;
-    padding: 10px;
-    background: #ffebee;
-    color: #c62828;
-    border-radius: 10px;
-    font-weight: 500;
-}
-
-#main-content.locked {
-    filter: blur(10px);
-    pointer-events: none;
-}
-
-/* ==================== MOBILE RESPONSIVE ==================== */
-@media screen and (max-width: 768px) {
-    body {
-        padding: 10px;
-    }
-
-    /* Header */
-    header {
-        padding: 15px 20px;
-        flex-direction: column;
-        gap: 15px;
-        text-align: center;
-    }
-
-    .header-left {
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    header h1 {
-        font-size: 1.8rem;
-    }
-
-    .mofusand-img {
-        height: 5rem;
-    }
-
-    .datetime {
-        text-align: center;
-    }
-
-    #time {
-        font-size: 1.4rem;
-    }
-
-    #date {
-        font-size: 0.9rem;
-    }
-
-    /* Overview Cards */
-    .overview {
-        grid-template-columns: 1fr;
-        gap: 20px;
-        padding: 20px 10px;
-    }
-
-    .card {
-        padding: 30px 20px;
-        min-height: 250px;
-    }
-
-    .card-img {
-        width: 100px;
-        height: 100px;
-    }
-
-    .card h2 {
-        font-size: 1.8rem;
-    }
-
-    .card p {
-        font-size: 1rem;
-    }
-
-    /* Section Views */
-    .section-view {
-        padding: 20px 15px;
-    }
-
-    .section-view h2 {
-        font-size: 1.8rem;
-        margin-bottom: 20px;
-    }
-
-    /* Week Container - Stacked Layout */
-    .week-container {
-        grid-template-columns: 1fr;
-        gap: 10px;
-    }
-
-    .day-box {
-        min-height: auto;
-        padding: 12px;
-    }
-
-    .day-box h3 {
-        font-size: 1.1rem;
-    }
-
-    .drop-zone {
-        min-height: 60px;
-    }
-
-    /* Custom Food Input */
-    .custom-food-input {
-        flex-direction: column;
-        padding: 15px;
-        gap: 10px;
-    }
-
-    .custom-food-input button {
-        width: 100%;
-        padding: 12px;
-    }
-
-    /* Food Pool */
-    .food-pool {
-        padding: 15px;
-        gap: 10px;
-    }
-
-    .food-item {
-        padding: 10px 15px;
-        font-size: 0.9rem;
-    }
-
-    .dropped-item {
-        font-size: 0.85rem;
-        padding: 6px 12px;
-    }
-
-    /* Wochenendplan Input */
-    .input-container {
-        grid-template-columns: 1fr;
-        gap: 10px;
-    }
-
-    .input-container input {
-        padding: 12px;
-        font-size: 0.95rem;
-    }
-
-    .input-container button {
-        padding: 12px;
-    }
-
-    /* Tabelle Responsive */
-    .aktivitaeten-liste {
-        overflow-x: auto;
-        width: 100%;
-    }
-
-    .aktivitaeten-liste table {
-        display: block;
-        border-spacing: 5px;
-        width: 100%;
-    }
-
-    .aktivitaeten-liste thead {
-        display: none;
-    }
-
-    .aktivitaeten-liste tbody {
-        display: block;
-        width: 100%;
-    }
-
-    .aktivitaeten-liste tr {
-        display: block;
-        margin-bottom: 15px;
-        background: #f8f9fa;
-        border-radius: 10px;
-        padding: 10px;
-        width: 100%;
-        box-sizing: border-box;
-    }
-
-    .aktivitaeten-liste td {
-        display: block;
-        padding: 8px 10px;
-        background: transparent;
-        text-align: left;
-        border: none;
-        width: 100%;
-        word-wrap: break-word;
-        overflow-wrap: break-word;
-    }
-
-    .aktivitaeten-liste td::before {
-        content: attr(data-label);
-        font-weight: bold;
-        color: #6ba3d8;
-        display: block;
-        margin-bottom: 5px;
-    }
-
-    /* Save Button */
-    .save-btn {
-        padding: 12px 30px;
-        font-size: 1rem;
-    }
-
-    /* Back Button */
-    .back-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 1.5rem;
-        top: 15px;
-        left: 15px;
-    }
-
-    /* Password Box */
-    .password-box {
-        padding: 30px 20px;
-        width: 95%;
-    }
-
-    .password-logo {
-        width: 80px;
-        height: 80px;
-    }
-
-    .password-box h2 {
-        font-size: 1.8rem;
-    }
-
-    .password-box p {
-        font-size: 1rem;
-    }
-
-    .password-box input {
-        padding: 12px 15px;
-        font-size: 1rem;
-    }
-
-    .password-box button {
-        padding: 12px;
-        font-size: 1rem;
-    }
-
-    /* Disable hover effects on mobile */
-    .card:hover {
-        transform: none;
-    }
-
-    .save-btn:hover:not(.saving) {
-        transform: none;
-    }
-
-    .back-btn:hover {
-        transform: none;
+// ==================== WOCHENENDPLAN ====================
+async function loadWochenendplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'wochenendplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        wochenendplanData = docSnap.data().activities || [];
+    } else {
+        wochenendplanData = [];
     }
 }
 
+function initWochenendplan() {
+    const tbody = document.getElementById('aktivitaeten-body');
+    tbody.innerHTML = '';
+    
+    wochenendplanData.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        
+        const tdAktivitaet = document.createElement('td');
+        tdAktivitaet.setAttribute('data-label', 'Aktivität:');
+        tdAktivitaet.textContent = item.aktivitaet;
+        tr.appendChild(tdAktivitaet);
+        
+        const tdWo = document.createElement('td');
+        tdWo.setAttribute('data-label', 'Wo:');
+        tdWo.textContent = item.wo;
+        tr.appendChild(tdWo);
+        
+        const tdLink = document.createElement('td');
+        tdLink.setAttribute('data-label', 'Link:');
+        if (item.link) {
+            const a = document.createElement('a');
+            a.href = item.link;
+            a.target = '_blank';
+            a.textContent = 'Link öffnen';
+            tdLink.appendChild(a);
+        } else {
+            tdLink.textContent = '-';
+        }
+        tr.appendChild(tdLink);
+        
+        const tdAktion = document.createElement('td');
+        tdAktion.setAttribute('data-label', 'Aktion:');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.textContent = 'Löschen';
+        deleteBtn.addEventListener('click', async () => {
+            wochenendplanData.splice(index, 1);
+            await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
+            initWochenendplan();
+        });
+        tdAktion.appendChild(deleteBtn);
+        tr.appendChild(tdAktion);
+        
+        tbody.appendChild(tr);
+    });
+}
 
+document.getElementById('add-aktivitaet').addEventListener('click', () => {
+    const aktivitaet = document.getElementById('aktivitaet-input').value.trim();
+    const wo = document.getElementById('wo-input').value.trim();
+    const link = document.getElementById('link-input').value.trim();
+    
+    if (aktivitaet && wo) {
+        wochenendplanData.push({ aktivitaet, wo, link });
+        
+        document.getElementById('aktivitaet-input').value = '';
+        document.getElementById('wo-input').value = '';
+        document.getElementById('link-input').value = '';
+        
+        initWochenendplan();
+    }
+});
 
+document.getElementById('save-wochenendplan').addEventListener('click', async (e) => {
+    const button = e.target;
+    await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
+    animateSaveButton(button);
+});
+
+// ==================== ECHTZEIT UPDATES ====================
+function setupRealtimeListeners() {
+    onSnapshot(doc(db, 'homeplaner', 'essensplan'), (doc) => {
+        if (doc.exists() && !isUpdatingEssensplan) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                essensplanData = data.planData || {};
+                customFoodIdeas = data.customIdeas || [];
+                initEssensplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'putzplan'), (doc) => {
+        if (doc.exists()) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                putzplanData = data;
+                initPutzplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'wochenendplan'), (doc) => {
+        if (doc.exists()) {
+            wochenendplanData = doc.data().activities || [];
+            initWochenendplan();
+        }
+    });
+}
+
+// ==================== INIT ====================
+waitForFirebase().then(async () => {
+    await initEssensplan();
+    await initPutzplan();
+    await loadWochenendplanFromFirebase();
+    initWochenendplan();
+    setupRealtimeListeners();
+    setupTouchSupport();
+});

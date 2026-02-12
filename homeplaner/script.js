@@ -1,3 +1,5 @@
+import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
 // ==================== DATEN ====================
 const essenListe = [
     "Essen1", "Essen2", "Essen3", "Essen4", "Essen5", "Essen6", "Essen7",
@@ -8,6 +10,25 @@ const essenListe = [
 
 const raeume = ["Schlafzimmer", "Wohnzimmer mit Balkon", "Flur", "Bad", "Küche"];
 const extraAufgaben = ["Wäsche gemacht?", "Spülmaschine?"];
+
+let db;
+let essensplanData = {};
+let putzplanData = {};
+let wochenendplanData = [];
+let currentWeek = getWeekNumber(new Date());
+
+// ==================== FIREBASE INIT ====================
+function waitForFirebase() {
+    return new Promise((resolve) => {
+        const checkFirebase = setInterval(() => {
+            if (window.firebaseDB) {
+                clearInterval(checkFirebase);
+                db = window.firebaseDB;
+                resolve();
+            }
+        }, 100);
+    });
+}
 
 // ==================== ZEIT & DATUM ====================
 function updateDateTime() {
@@ -44,10 +65,7 @@ backBtn.addEventListener('click', () => {
     backBtn.classList.remove('active');
 });
 
-// ==================== ESSENSPLAN ====================
-let essensplanData = JSON.parse(localStorage.getItem('essensplanData')) || {};
-let currentWeek = getWeekNumber(new Date());
-
+// ==================== HELPER FUNCTIONS ====================
 function getWeekNumber(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
     const dayNum = d.getUTCDay() || 7;
@@ -56,14 +74,17 @@ function getWeekNumber(date) {
     return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
 }
 
-function checkWeekReset() {
-    const savedWeek = localStorage.getItem('currentWeek');
-    if (!savedWeek || parseInt(savedWeek) !== currentWeek) {
-        essensplanData = {};
-        localStorage.setItem('essensplanData', JSON.stringify(essensplanData));
-        localStorage.setItem('currentWeek', currentWeek);
-        initEssensplan();
-    }
+function getMondayOfWeek() {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(today.setDate(diff));
+}
+
+function addDays(date, days) {
+    const result = new Date(date);
+    result.setDate(result.getDate() + days);
+    return result;
 }
 
 function get10RandomEssen() {
@@ -71,18 +92,34 @@ function get10RandomEssen() {
     return shuffled.slice(0, 10);
 }
 
-function initEssensplan() {
-    checkWeekReset();
+// ==================== ESSENSPLAN ====================
+async function loadEssensplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'essensplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.week === currentWeek) {
+            essensplanData = data.planData || {};
+            return data.foodPool || get10RandomEssen();
+        }
+    }
+    
+    essensplanData = {};
+    const newFoodPool = get10RandomEssen();
+    await setDoc(docRef, {
+        week: currentWeek,
+        planData: {},
+        foodPool: newFoodPool
+    });
+    return newFoodPool;
+}
+
+async function initEssensplan() {
     const foodPool = document.getElementById('food-pool');
     foodPool.innerHTML = '';
     
-    const savedPool = JSON.parse(localStorage.getItem('foodPool'));
-    const randomEssen = savedPool || get10RandomEssen();
-    
-    if (!savedPool) {
-        localStorage.setItem('foodPool', JSON.stringify(randomEssen));
-    }
-    
+    const randomEssen = await loadEssensplanFromFirebase();
     const usedEssen = Object.values(essensplanData).flat();
     const availableEssen = randomEssen.filter(essen => !usedEssen.includes(essen));
     
@@ -185,23 +222,20 @@ document.getElementById('food-pool').addEventListener('drop', e => {
     }
 });
 
-document.getElementById('save-essensplan').addEventListener('click', () => {
-    localStorage.setItem('essensplanData', JSON.stringify(essensplanData));
-    alert('Essensplan gespeichert!');
+document.getElementById('save-essensplan').addEventListener('click', async () => {
+    const docRef = doc(db, 'homeplaner', 'essensplan');
+    const docSnap = await getDoc(docRef);
+    const currentFoodPool = docSnap.exists() ? docSnap.data().foodPool : get10RandomEssen();
+    
+    await setDoc(docRef, {
+        week: currentWeek,
+        planData: essensplanData,
+        foodPool: currentFoodPool
+    });
+    alert('Essensplan gespeichert und für alle sichtbar!');
 });
 
 // ==================== PUTZPLAN ====================
-let putzplanData = JSON.parse(localStorage.getItem('putzplanData')) || {};
-
-function checkPutzplanReset() {
-    const savedWeek = localStorage.getItem('putzplanWeek');
-    if (!savedWeek || parseInt(savedWeek) !== currentWeek) {
-        putzplanData = { tasks: generatePutzplan(), completed: {} };
-        localStorage.setItem('putzplanData', JSON.stringify(putzplanData));
-        localStorage.setItem('putzplanWeek', currentWeek);
-    }
-}
-
 function generatePutzplan() {
     const days = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
     const tasks = {};
@@ -221,8 +255,30 @@ function generatePutzplan() {
     return tasks;
 }
 
-function initPutzplan() {
-    checkPutzplanReset();
+async function loadPutzplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'putzplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.week === currentWeek) {
+            putzplanData = data;
+            return;
+        }
+    }
+    
+    putzplanData = {
+        week: currentWeek,
+        tasks: generatePutzplan(),
+        completed: {}
+    };
+    
+    await setDoc(docRef, putzplanData);
+}
+
+async function initPutzplan() {
+    await loadPutzplanFromFirebase();
+    
     const putzplanWeek = document.getElementById('putzplan-week');
     putzplanWeek.innerHTML = '';
     
@@ -281,26 +337,22 @@ function initPutzplan() {
     });
 }
 
-function getMondayOfWeek() {
-    const today = new Date();
-    const day = today.getDay();
-    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-    return new Date(today.setDate(diff));
-}
-
-function addDays(date, days) {
-    const result = new Date(date);
-    result.setDate(result.getDate() + days);
-    return result;
-}
-
-document.getElementById('save-putzplan').addEventListener('click', () => {
-    localStorage.setItem('putzplanData', JSON.stringify(putzplanData));
-    alert('Putzplan gespeichert!');
+document.getElementById('save-putzplan').addEventListener('click', async () => {
+    await setDoc(doc(db, 'homeplaner', 'putzplan'), putzplanData);
+    alert('Putzplan gespeichert und für alle sichtbar!');
 });
 
 // ==================== WOCHENENDPLAN ====================
-let wochenendplanData = JSON.parse(localStorage.getItem('wochenendplanData')) || [];
+async function loadWochenendplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'wochenendplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        wochenendplanData = docSnap.data().activities || [];
+    } else {
+        wochenendplanData = [];
+    }
+}
 
 function initWochenendplan() {
     const tbody = document.getElementById('aktivitaeten-body');
@@ -333,9 +385,9 @@ function initWochenendplan() {
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'delete-btn';
         deleteBtn.textContent = 'Löschen';
-        deleteBtn.addEventListener('click', () => {
+        deleteBtn.addEventListener('click', async () => {
             wochenendplanData.splice(index, 1);
-            localStorage.setItem('wochenendplanData', JSON.stringify(wochenendplanData));
+            await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
             initWochenendplan();
         });
         tdAktion.appendChild(deleteBtn);
@@ -352,7 +404,6 @@ document.getElementById('add-aktivitaet').addEventListener('click', () => {
     
     if (aktivitaet && wo) {
         wochenendplanData.push({ aktivitaet, wo, link });
-        localStorage.setItem('wochenendplanData', JSON.stringify(wochenendplanData));
         
         document.getElementById('aktivitaet-input').value = '';
         document.getElementById('wo-input').value = '';
@@ -364,12 +415,46 @@ document.getElementById('add-aktivitaet').addEventListener('click', () => {
     }
 });
 
-document.getElementById('save-wochenendplan').addEventListener('click', () => {
-    localStorage.setItem('wochenendplanData', JSON.stringify(wochenendplanData));
-    alert('Wochenendplan gespeichert!');
+document.getElementById('save-wochenendplan').addEventListener('click', async () => {
+    await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
+    alert('Wochenendplan gespeichert und für alle sichtbar!');
 });
 
+// ==================== ECHTZEIT UPDATES ====================
+function setupRealtimeListeners() {
+    onSnapshot(doc(db, 'homeplaner', 'essensplan'), (doc) => {
+        if (doc.exists()) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                essensplanData = data.planData || {};
+                initEssensplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'putzplan'), (doc) => {
+        if (doc.exists()) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                putzplanData = data;
+                initPutzplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'wochenendplan'), (doc) => {
+        if (doc.exists()) {
+            wochenendplanData = doc.data().activities || [];
+            initWochenendplan();
+        }
+    });
+}
+
 // ==================== INIT ====================
-initEssensplan();
-initPutzplan();
-initWochenendplan();
+waitForFirebase().then(async () => {
+    await initEssensplan();
+    await initPutzplan();
+    await loadWochenendplanFromFirebase();
+    initWochenendplan();
+    setupRealtimeListeners();
+});

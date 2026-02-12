@@ -209,6 +209,50 @@ header h1 {
     border-color: #6ba3d8;
 }
 
+/* Custom Food Input */
+.custom-food-input {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 20px;
+    padding: 20px;
+    background: #f0f8ff;
+    border-radius: 15px;
+    border: 2px dashed #6ba3d8;
+}
+
+.custom-food-input input {
+    flex: 1;
+    padding: 15px;
+    border: 2px solid #6ba3d8;
+    border-radius: 15px;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+}
+
+.custom-food-input input:focus {
+    outline: none;
+    border-color: #5a92c7;
+    box-shadow: 0 0 10px rgba(107, 163, 216, 0.3);
+}
+
+.custom-food-input button {
+    padding: 15px 30px;
+    background: linear-gradient(135deg, #6ba3d8 0%, #5a92c7 100%);
+    color: white;
+    border: none;
+    border-radius: 15px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+}
+
+.custom-food-input button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 15px rgba(107, 163, 216, 0.4);
+}
+
 /* Food Items */
 .food-pool {
     display: flex;
@@ -237,6 +281,11 @@ header h1 {
 
 .food-item.dragging {
     opacity: 0.5;
+}
+
+.food-item.custom {
+    background: linear-gradient(135deg, #c3e0ff 0%, #a5d0ff 100%);
+    border: 2px solid #6ba3d8;
 }
 
 .dropped-item {

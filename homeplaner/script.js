@@ -171,6 +171,7 @@ function loadEssensplan() {
                 item.className = 'dropped-item';
                 item.draggable = true;
                 item.textContent = essen;
+                item.dataset.isCustom = customFoodIdeas.includes(essen) ? 'true' : 'false';
                 item.addEventListener('dragstart', dragStart);
                 item.addEventListener('dragend', dragEnd);
                 dropZone.appendChild(item);
@@ -237,11 +238,16 @@ document.getElementById('food-pool').addEventListener('drop', e => {
     e.preventDefault();
     
     if (draggedElement && draggedElement.classList.contains('dropped-item')) {
-        const day = draggedElement.closest('.day-box').dataset.day;
-        const essenText = draggedElement.textContent;
-        essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
-        loadEssensplan();
-        initEssensplan();
+        const dayBox = draggedElement.closest('.day-box');
+        if (dayBox) {
+            const day = dayBox.dataset.day;
+            const essenText = draggedElement.textContent;
+            
+            essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+            
+            loadEssensplan();
+            initEssensplan();
+        }
     }
 });
 

@@ -278,24 +278,26 @@ header h1 {
 
 .aktivitaeten-liste table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 15px 10px;
 }
 
 .aktivitaeten-liste th {
     background: linear-gradient(135deg, #ff9ec7 0%, #ff8ab8 100%);
     color: white;
-    padding: 15px;
+    padding: 15px 20px;
     text-align: left;
     border-radius: 10px;
 }
 
 .aktivitaeten-liste td {
-    padding: 15px;
-    border-bottom: 1px solid #e0e0e0;
+    padding: 15px 20px;
+    background: #f8f9fa;
+    border-radius: 8px;
 }
 
-.aktivitaeten-liste tr:hover {
-    background: #f8f9fa;
+.aktivitaeten-liste tr:hover td {
+    background: #e9ecef;
 }
 
 .aktivitaeten-liste a {

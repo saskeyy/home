@@ -35,7 +35,7 @@ header h1 {
 }
 
 .mofusand-img {
-    height: 5.5rem;
+    height: 7.5rem;
     width: auto;
     border-radius: 8px;
     margin-top: 8px;
@@ -432,4 +432,5 @@ header h1 {
         transform: scale(1);
     }
 }
+
 

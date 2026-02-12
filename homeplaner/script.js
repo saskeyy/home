@@ -74,7 +74,8 @@ function goBackToOverview() {
 }
 
 cards.forEach(card => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+        e.stopPropagation();
         const section = card.dataset.section;
         overview.classList.remove('active');
         document.getElementById(`${section}-view`).classList.add('active');
@@ -82,10 +83,16 @@ cards.forEach(card => {
     });
 });
 
-backBtn.addEventListener('click', goBackToOverview);
+backBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    goBackToOverview();
+});
 
 // Homeplaner-Überschrift klickbar
-document.querySelector('header h1').addEventListener('click', goBackToOverview);
+document.querySelector('header h1').addEventListener('click', (e) => {
+    e.stopPropagation();
+    goBackToOverview();
+});
 
 // Klick außerhalb der Section-View
 document.addEventListener('click', (e) => {
@@ -93,10 +100,9 @@ document.addEventListener('click', (e) => {
     if (sectionViews.length > 0) {
         const activeView = sectionViews[0];
         const backButton = document.getElementById('back-btn');
-        const headerTitle = document.querySelector('header h1');
         
-        // Prüfe ob Klick außerhalb der aktiven View und nicht auf Back-Button oder Titel
-        if (!activeView.contains(e.target) && e.target !== backButton && e.target !== headerTitle) {
+        // Prüfe ob Klick außerhalb der aktiven View und nicht auf Back-Button
+        if (!activeView.contains(e.target) && e.target !== backButton) {
             goBackToOverview();
         }
     }

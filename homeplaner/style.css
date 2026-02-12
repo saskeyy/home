@@ -332,6 +332,29 @@ header h1:hover {
     border-color: #dc3545;
 }
 
+/* Putzplan Hinweis */
+.putzplan-hinweis {
+    background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%);
+    border: 2px solid #fbc02d;
+    border-radius: 15px;
+    padding: 15px 20px;
+    margin-bottom: 25px;
+    text-align: center;
+    box-shadow: 0 3px 10px rgba(251, 192, 45, 0.2);
+}
+
+.putzplan-hinweis p {
+    margin: 0;
+    color: #f57f17;
+    font-size: 1rem;
+    font-weight: 500;
+}
+
+.putzplan-hinweis strong {
+    color: #f57f17;
+    font-weight: bold;
+}
+
 /* Wochenendplan */
 .input-container {
     display: grid;
@@ -773,6 +796,16 @@ header h1:hover {
     .dropped-item {
         font-size: 0.85rem;
         padding: 6px 12px;
+    }
+
+    /* Putzplan Hinweis Mobile */
+    .putzplan-hinweis {
+        padding: 12px 15px;
+        margin-bottom: 20px;
+    }
+    
+    .putzplan-hinweis p {
+        font-size: 0.9rem;
     }
 
     /* Wochenendplan Input */

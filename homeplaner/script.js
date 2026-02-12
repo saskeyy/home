@@ -594,3 +594,143 @@ waitForFirebase().then(async () => {
     initWochenendplan();
     setupRealtimeListeners();
 });
+
+// ==================== TOUCH SUPPORT FÜR MOBILE ====================
+let selectedFoodItem = null;
+
+function setupTouchSupport() {
+    // Touch für Food Items im Pool
+    document.addEventListener('click', (e) => {
+        const foodItem = e.target.closest('.food-item');
+        const droppedItem = e.target.closest('.dropped-item');
+        const dayBox = e.target.closest('.day-box');
+        const foodPool = e.target.closest('.food-pool');
+        
+        // Wenn Food-Item angeklickt
+        if (foodItem && !selectedFoodItem) {
+            selectedFoodItem = foodItem;
+            foodItem.style.transform = 'scale(1.1)';
+            foodItem.style.boxShadow = '0 0 20px rgba(107, 163, 216, 0.8)';
+            
+            // Highlight alle day-boxes
+            document.querySelectorAll('.day-box').forEach(box => {
+                box.style.background = '#e3f2fd';
+                box.style.border = '3px dashed #6ba3d8';
+            });
+            
+            return;
+        }
+        
+        // Wenn Dropped-Item angeklickt
+        if (droppedItem && !selectedFoodItem) {
+            selectedFoodItem = droppedItem;
+            droppedItem.style.transform = 'scale(1.1)';
+            droppedItem.style.boxShadow = '0 0 20px rgba(107, 163, 216, 0.8)';
+            
+            // Highlight Food Pool und day-boxes
+            const pool = document.getElementById('food-pool');
+            pool.style.background = '#e3f2fd';
+            pool.style.border = '3px dashed #6ba3d8';
+            
+            document.querySelectorAll('.day-box').forEach(box => {
+                box.style.background = '#e3f2fd';
+                box.style.border = '3px dashed #6ba3d8';
+            });
+            
+            return;
+        }
+        
+        // Wenn Day-Box angeklickt und Item ausgewählt
+        if (dayBox && selectedFoodItem) {
+            e.stopPropagation();
+            const day = dayBox.dataset.day;
+            const essenText = selectedFoodItem.textContent;
+            
+            isUpdatingEssensplan = true;
+            
+            if (selectedFoodItem.classList.contains('food-item')) {
+                // Aus Pool in Tag
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+                selectedFoodItem.remove();
+            } else if (selectedFoodItem.classList.contains('dropped-item')) {
+                // Von Tag zu anderem Tag
+                const oldDayBox = selectedFoodItem.closest('.day-box');
+                if (oldDayBox) {
+                    const oldDay = oldDayBox.dataset.day;
+                    essensplanData[oldDay] = essensplanData[oldDay].filter(e => e !== essenText);
+                }
+                
+                if (!essensplanData[day]) {
+                    essensplanData[day] = [];
+                }
+                essensplanData[day].push(essenText);
+            }
+            
+            loadEssensplan();
+            resetTouchSelection();
+            isUpdatingEssensplan = false;
+            return;
+        }
+        
+        // Wenn Food-Pool angeklickt und Dropped-Item ausgewählt
+        if (foodPool && selectedFoodItem && selectedFoodItem.classList.contains('dropped-item')) {
+            e.stopPropagation();
+            
+            isUpdatingEssensplan = true;
+            const dayBox = selectedFoodItem.closest('.day-box');
+            if (dayBox) {
+                const day = dayBox.dataset.day;
+                const essenText = selectedFoodItem.textContent;
+                
+                // Entferne aus essensplanData
+                if (essensplanData[day]) {
+                    essensplanData[day] = essensplanData[day].filter(e => e !== essenText);
+                }
+                
+                // Füge zurück zum Pool
+                const foodItem = document.createElement('div');
+                foodItem.className = 'food-item';
+                if (customFoodIdeas.includes(essenText)) {
+                    foodItem.classList.add('custom');
+                }
+                foodItem.draggable = true;
+                foodItem.textContent = essenText;
+                foodItem.addEventListener('dragstart', dragStart);
+                foodItem.addEventListener('dragend', dragEnd);
+                foodPool.appendChild(foodItem);
+                
+                loadEssensplan();
+            }
+            
+            resetTouchSelection();
+            isUpdatingEssensplan = false;
+            return;
+        }
+        
+        // Wenn woanders geklickt -> Auswahl zurücksetzen
+        if (selectedFoodItem) {
+            resetTouchSelection();
+        }
+    });
+}
+
+function resetTouchSelection() {
+    if (selectedFoodItem) {
+        selectedFoodItem.style.transform = '';
+        selectedFoodItem.style.boxShadow = '';
+        selectedFoodItem = null;
+    }
+    
+    // Entferne alle Highlights
+    document.querySelectorAll('.day-box').forEach(box => {
+        box.style.background = '';
+        box.style.border = '';
+    });
+    
+    const pool = document.getElementById('food-pool');
+    pool.style.background = '';
+    pool.style.border = '';
+}

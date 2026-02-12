@@ -272,6 +272,10 @@ header h1 {
     box-shadow: 0 5px 15px rgba(107, 163, 216, 0.4);
 }
 
+.aktivitaeten-liste {
+    margin-bottom: 30px;
+}
+
 .aktivitaeten-liste table {
     width: 100%;
     border-collapse: collapse;

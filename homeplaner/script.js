@@ -292,4 +292,217 @@ function generatePutzplan() {
         tasks[days[i]] = shuffledRaeume[i];
     }
     
-    days.forEach(day 
+    days.forEach(day => {
+        if (Math.random() > 0.5) {
+            const extraTask = extraAufgaben[Math.floor(Math.random() * extraAufgaben.length)];
+            tasks[day] = tasks[day] ? `${tasks[day]} + ${extraTask}` : extraTask;
+        }
+    });
+    
+    return tasks;
+}
+
+async function loadPutzplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'putzplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.week === currentWeek) {
+            putzplanData = data;
+            return;
+        }
+    }
+    
+    putzplanData = {
+        week: currentWeek,
+        tasks: generatePutzplan(),
+        completed: {}
+    };
+    
+    await setDoc(docRef, putzplanData);
+}
+
+async function initPutzplan() {
+    await loadPutzplanFromFirebase();
+    
+    const putzplanWeek = document.getElementById('putzplan-week');
+    putzplanWeek.innerHTML = '';
+    
+    const days = [
+        { key: 'mo', name: 'Mo', date: getMondayOfWeek() },
+        { key: 'di', name: 'Di', date: addDays(getMondayOfWeek(), 1) },
+        { key: 'mi', name: 'Mi', date: addDays(getMondayOfWeek(), 2) },
+        { key: 'do', name: 'Do', date: addDays(getMondayOfWeek(), 3) },
+        { key: 'fr', name: 'Fr', date: addDays(getMondayOfWeek(), 4) },
+        { key: 'sa', name: 'Sa', date: addDays(getMondayOfWeek(), 5) },
+        { key: 'so', name: 'So', date: addDays(getMondayOfWeek(), 6) }
+    ];
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    days.forEach(day => {
+        const dayBox = document.createElement('div');
+        dayBox.className = 'day-box';
+        dayBox.dataset.day = day.key;
+        
+        const h3 = document.createElement('h3');
+        h3.textContent = day.name;
+        dayBox.appendChild(h3);
+        
+        if (putzplanData.tasks[day.key]) {
+            const task = document.createElement('div');
+            task.className = 'task';
+            task.textContent = putzplanData.tasks[day.key];
+            dayBox.appendChild(task);
+        }
+        
+        const dayDate = new Date(day.date);
+        dayDate.setHours(0, 0, 0, 0);
+        
+        if (putzplanData.completed[day.key]) {
+            dayBox.classList.add('completed');
+        } else if (dayDate < today && putzplanData.tasks[day.key]) {
+            dayBox.classList.add('missed');
+        }
+        
+        dayBox.addEventListener('click', () => {
+            if (putzplanData.tasks[day.key]) {
+                if (putzplanData.completed[day.key]) {
+                    delete putzplanData.completed[day.key];
+                    dayBox.classList.remove('completed');
+                } else {
+                    putzplanData.completed[day.key] = true;
+                    dayBox.classList.add('completed');
+                    dayBox.classList.remove('missed');
+                }
+            }
+        });
+        
+        putzplanWeek.appendChild(dayBox);
+    });
+}
+
+document.getElementById('save-putzplan').addEventListener('click', async (e) => {
+    const button = e.target;
+    await setDoc(doc(db, 'homeplaner', 'putzplan'), putzplanData);
+    animateSaveButton(button);
+});
+
+// ==================== WOCHENENDPLAN ====================
+async function loadWochenendplanFromFirebase() {
+    const docRef = doc(db, 'homeplaner', 'wochenendplan');
+    const docSnap = await getDoc(docRef);
+    
+    if (docSnap.exists()) {
+        wochenendplanData = docSnap.data().activities || [];
+    } else {
+        wochenendplanData = [];
+    }
+}
+
+function initWochenendplan() {
+    const tbody = document.getElementById('aktivitaeten-body');
+    tbody.innerHTML = '';
+    
+    wochenendplanData.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        
+        const tdAktivitaet = document.createElement('td');
+        tdAktivitaet.textContent = item.aktivitaet;
+        tr.appendChild(tdAktivitaet);
+        
+        const tdWo = document.createElement('td');
+        tdWo.textContent = item.wo;
+        tr.appendChild(tdWo);
+        
+        const tdLink = document.createElement('td');
+        if (item.link) {
+            const a = document.createElement('a');
+            a.href = item.link;
+            a.target = '_blank';
+            a.textContent = 'Link öffnen';
+            tdLink.appendChild(a);
+        } else {
+            tdLink.textContent = '-';
+        }
+        tr.appendChild(tdLink);
+        
+        const tdAktion = document.createElement('td');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.textContent = 'Löschen';
+        deleteBtn.addEventListener('click', async () => {
+            wochenendplanData.splice(index, 1);
+            await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
+            initWochenendplan();
+        });
+        tdAktion.appendChild(deleteBtn);
+        tr.appendChild(tdAktion);
+        
+        tbody.appendChild(tr);
+    });
+}
+
+document.getElementById('add-aktivitaet').addEventListener('click', () => {
+    const aktivitaet = document.getElementById('aktivitaet-input').value.trim();
+    const wo = document.getElementById('wo-input').value.trim();
+    const link = document.getElementById('link-input').value.trim();
+    
+    if (aktivitaet && wo) {
+        wochenendplanData.push({ aktivitaet, wo, link });
+        
+        document.getElementById('aktivitaet-input').value = '';
+        document.getElementById('wo-input').value = '';
+        document.getElementById('link-input').value = '';
+        
+        initWochenendplan();
+    }
+});
+
+document.getElementById('save-wochenendplan').addEventListener('click', async (e) => {
+    const button = e.target;
+    await setDoc(doc(db, 'homeplaner', 'wochenendplan'), { activities: wochenendplanData });
+    animateSaveButton(button);
+});
+
+// ==================== ECHTZEIT UPDATES ====================
+function setupRealtimeListeners() {
+    onSnapshot(doc(db, 'homeplaner', 'essensplan'), (doc) => {
+        if (doc.exists()) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                essensplanData = data.planData || {};
+                customFoodIdeas = data.customIdeas || [];
+                initEssensplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'putzplan'), (doc) => {
+        if (doc.exists()) {
+            const data = doc.data();
+            if (data.week === currentWeek) {
+                putzplanData = data;
+                initPutzplan();
+            }
+        }
+    });
+    
+    onSnapshot(doc(db, 'homeplaner', 'wochenendplan'), (doc) => {
+        if (doc.exists()) {
+            wochenendplanData = doc.data().activities || [];
+            initWochenendplan();
+        }
+    });
+}
+
+// ==================== INIT ====================
+waitForFirebase().then(async () => {
+    await initEssensplan();
+    await initPutzplan();
+    await loadWochenendplanFromFirebase();
+    initWochenendplan();
+    setupRealtimeListeners();
+});

@@ -4,8 +4,8 @@ const avatarEl = document.getElementById("avatar");
 const usernameEl = document.getElementById("username");
 const statusEl = document.getElementById("status-icon");
 const activityEl = document.getElementById("activity");
-const spotifyContainer = document.getElementById("spotifyContainer");
-const spotifyInfo = document.getElementById("spotifyInfo");
+const appleMusicContainer = document.getElementById("appleMusicContainer");
+const appleMusicInfo = document.getElementById("appleMusicInfo");
 const copyBtn = document.getElementById("copyBtn");
 const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
@@ -185,11 +185,11 @@ function extractDominantColors(imageUrl, callback) {
 }
 
 function applyMusicGradient(color1, color2) {
-  spotifyContainer.style.background = `linear-gradient(to bottom right, ${color1}dd, ${color2}dd)`;
+  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}dd, ${color2}dd)`;
 }
 
 function resetMusicGradient() {
-  spotifyContainer.style.background = 'rgba(44, 47, 51, 0.75)';
+  appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.75)';
 }
 
 let musicActivityData = null;
@@ -226,7 +226,7 @@ ws.onmessage = (event) => {
     avatarEl.src = "https://via.placeholder.com/100?text=?";
     statusEl.innerHTML = "";
     activityEl.textContent = "No activity";
-    spotifyInfo.innerHTML = "Not listening to music right now";
+    appleMusicInfo.innerHTML = "Not listening to music right now";
     resetMusicGradient();
     lastProcessedCover = null;
     musicActivityData = null;
@@ -255,8 +255,8 @@ ws.onmessage = (event) => {
     musicActivityData = musicActivity;
     updateMusicDisplay(musicActivity, presence);
   } else {
-    spotifyInfo.innerHTML = "Not listening to music right now";
-    spotifyInfo.className = "";
+    appleMusicInfo.innerHTML = "Not listening to music right now";
+    appleMusicInfo.className = "";
     resetMusicGradient();
     lastProcessedCover = null;
     musicActivityData = null;
@@ -336,17 +336,17 @@ function updateMusicDisplay(musicActivity, presence) {
   }
 
   if (html) {
-    spotifyInfo.innerHTML = html;
-    spotifyInfo.className = "spotify-track-container";
+    appleMusicInfo.innerHTML = html;
+    appleMusicInfo.className = "appleMusic-track-container";
   } else {
-    spotifyInfo.innerHTML = "Listening to music";
-    spotifyInfo.className = "";
+    appleMusicInfo.innerHTML = "Listening to music";
+    appleMusicInfo.className = "";
   }
 }
 
 ws.onerror = (error) => {
   console.error("WebSocket Error:", error);
-  spotifyInfo.innerHTML = "Connection error";
+  appleMusicInfo.innerHTML = "Connection error";
 };
 
 ws.onclose = () => {

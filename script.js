@@ -181,10 +181,13 @@ function extractDominantColors(imageUrl, callback) {
         .slice(0, 10)
         .map(([key]) => key.split(",").map(Number));
 
-      const color1 = sorted[0];
-      let color2 = sorted[1] || sorted[0];
+      const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
+      const pool = filtered.length >= 2 ? filtered : sorted;
 
-      for (const c of sorted) {
+      const color1 = pool[0];
+      let color2 = pool[1] || pool[0];
+
+      for (const c of pool) {
         const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
         if (dist > 60) { color2 = c; break; }
       }
@@ -213,7 +216,6 @@ function resetMusicGradient() {
   applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
 }
 
-// Katzen-Gradient einmal beim Laden
 extractDominantColors("https://i.imgur.com/DWL3ZD0.jpeg", (color1, color2) => {
   catContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
 });

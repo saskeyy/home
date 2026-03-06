@@ -337,7 +337,7 @@ function updateMusicDisplay(musicActivity, presence) {
         const avgLum = (lum1 + lum2) / 2;
 
         if (avgLum > 0.35) {
-          applyTextColors("rgba(255,255,255,0.70)", "rgba(255,255,255,0.45)", "rgba(255,255,255,0.35)", "rgba(255,255,255,0.40)");
+          applyTextColors("rgba(255,255,255,0.60)", "rgba(255,255,255,0.35)", "rgba(255,255,255,0.25)", "rgba(255,255,255,0.30)");
         } else {
           applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
         }

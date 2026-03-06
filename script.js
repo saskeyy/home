@@ -187,8 +187,8 @@ function extractDominantColors(imageUrl, callback) {
       }
 
       callback(
-        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.87)`,
-        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.87)`,
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.44)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.44)`,
         color1,
         color2
       );
@@ -337,7 +337,7 @@ function updateMusicDisplay(musicActivity, presence) {
         const avgLum = (lum1 + lum2) / 2;
 
         if (avgLum > 0.35) {
-          applyTextColors("rgba(255,255,255,0.30)", "rgba(255,255,255,0.18)", "rgba(255,255,255,0.13)", "rgba(255,255,255,0.15)");
+          applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
         } else {
           applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
         }

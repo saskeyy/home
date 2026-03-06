@@ -1,502 +1,382 @@
-html, body {
-  overflow-x: hidden;
-  overflow-y: hidden;
-}
+const DISCORD_ID = "446226718844256266";
 
-body {
-  background-image: url("https://wallpapercave.com/wp/wp12265613.jpg");
-  background-repeat: no-repeat;
-  background-position: center center;
-  background-attachment: fixed;
-  background-size: cover;
-  color: #eee;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  margin: 0;
-  padding: 1rem;
-  position: relative;
-  z-index: 0;
-  min-height: 100dvh;
-  transition: background-image 0.25s ease-in-out;
-}
+const avatarEl = document.getElementById("avatar");
+const usernameEl = document.getElementById("username");
+const statusEl = document.getElementById("status-icon");
+const activityEl = document.getElementById("activity");
+const appleMusicContainer = document.getElementById("appleMusicContainer");
+const appleMusicInfo = document.getElementById("appleMusicInfo");
+const copyBtn = document.getElementById("copyBtn");
+const faviconEl = document.getElementById("favicon");
+const copyNotification = document.getElementById("copyNotification");
+const leftArrow = document.getElementById("leftArrow");
+const rightArrow = document.getElementById("rightArrow");
 
-body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(18, 18, 18, 0.8);
-  z-index: -1;
-  pointer-events: none;
-}
+const backgrounds = [
+  "https://wallpapercave.com/wp/wp12265613.jpg",
+  "https://wallpapercave.com/wp/wp12265678.jpg",
+  "https://wallpapercave.com/wp/wp12265576.png",
+  "https://wallpapercave.com/wp/wp12155382.jpg"
+];
 
-.arrow-btn {
-  position: fixed;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 80px;
-  height: 80px;
-  background: none;
-  border: none;
-  color: #eee;
-  cursor: pointer;
-  z-index: 500;
-  transition: all 0.3s ease;
-  padding: 0;
-  margin: 0;
-}
+let currentBackgroundIndex = 0;
+let isAnimating = false;
+let lastProcessedCover = null;
 
-.arrow-btn:hover {
-  color: #bbb;
-  transform: translateY(-50%) scale(1.1);
-}
+function setBackground(direction) {
+  if (isAnimating) return;
+  isAnimating = true;
 
-.left-arrow {
-  left: 20px;
-}
-
-.right-arrow {
-  right: 20px;
-}
-
-.copy-notification {
-  position: fixed;
-  top: 50px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(67, 181, 129, 0.9);
-  color: white;
-  padding: 12px 24px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.95rem;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 1000;
-  transition: opacity 0.3s ease;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-}
-
-.copy-notification.show {
-  opacity: 1;
-}
-
-.scale-wrapper {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-  transform: scale(1.25);
-}
-
-.main-container {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-}
-
-.left-container {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.card {
-  background: rgba(44, 47, 51, 0.75);
-  border-radius: 10px;
-  padding: 1rem 1.5rem;
-  display: flex;
-  align-items: flex-start;
-  gap: 2rem;
-  width: 320px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  border: 1.5px solid rgba(160, 160, 180, 0.20);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  cursor: pointer;
-}
-
-.card:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 12px rgba(0,0,0,0.7);
-}
-
-#avatar {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #3a3d41;
-  flex-shrink: 0;
-  margin-top: 0.2rem;
-}
-
-.user-info {
-  flex: 1;
-  margin-left: 0.8rem;
-  margin-top: 0.9rem;
-}
-
-.username-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-#username {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 700;
-}
-
-#status-icon {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-left: 0.25rem;
-  margin-top: 2px;
-  background-color: #747f8d;
-  border: 1.5px solid rgba(44, 47, 51, 0.75);
-}
-
-#status-icon svg {
-  display: none;
-}
-
-#copyBtn {
-  position: absolute;
-  left: -10px;
-  top: 0;
-  width: 30%;
-  height: 100%;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  opacity: 0;
-  z-index: 10;
-  pointer-events: auto;
-  padding: 0;
-  margin: 0;
-  font-size: 0.85rem;
-  color: #bbb;
-  transition: color 0.2s;
-}
-
-#copyBtn:hover {
-  opacity: 1;
-  color: #fff;
-  background: transparent;
-}
-
-#activity {
-  margin: 0.5rem 0 0 0;
-  font-size: 0.9rem;
-  color: #bbb;
-}
-
-.username-row p {
-  margin: 2px 0 0 0;
-  font-size: 0.85rem;
-  color: #999;
-}
-
-.appleMusic {
-  width: 336px;
-  height: 118px;
-  background: rgba(44, 47, 51, 0.75);
-  padding: 1rem;
-  border-radius: 10px;
-  margin-left: 0px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  border: 1.5px solid rgba(160, 160, 180, 0.20);
-  color: #ffffff;
-  overflow: hidden;
-  flex-shrink: 0;
-  transition: transform 0.3s ease, box-shadow 0.3s ease, background 0.6s ease;
-  cursor: pointer;
-}
-
-.appleMusic:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 12px rgba(0,0,0,0.7);
-}
-
-.appleMusic h3 {
-  margin: 0 0 0.5rem 0;
-  font-weight: 600;
-}
-
-.appleMusic-track-container {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-  height: 80px;
-}
-
-.appleMusic-track-container img {
-  width: 80px;
-  height: 80px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.track-info {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  flex: 1;
-  overflow: hidden;
-}
-
-.track-name, .track-artist, .track-album {
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.track-name {
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--text-main, #fff);
-  line-height: 1.2;
-}
-
-.track-artist {
-  font-size: 0.85rem;
-  color: var(--text-artist, #999);
-  margin-top: 0.25rem;
-  line-height: 1.2;
-}
-
-.track-album {
-  font-size: 0.8rem;
-  color: var(--text-album, #888);
-  margin-top: 0.15rem;
-  line-height: 1.2;
-}
-
-.track-duration-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-
-.track-time {
-  font-size: 0.75rem;
-  color: var(--text-time, #aaa);
-  font-weight: 500;
-  min-width: 25px;
-}
-
-.track-time-right {
-  font-size: 0.75rem;
-  color: var(--text-time, #aaa);
-  font-weight: 500;
-  min-width: 25px;
-  text-align: right;
-}
-
-.progress-bar {
-  flex: 1;
-  height: 4px;
-  background: rgba(100, 100, 100, 0.6);
-  border-radius: 2px;
-  position: relative;
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  background: var(--text-main, #bbb);
-  border-radius: 2px;
-  transition: width 0.1s linear;
-}
-
-.appleMusic-track {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.appleMusic-track img {
-  width: 64px;
-  height: 64px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.appleMusic-embed {
-  margin-top: 0.5rem;
-  border-radius: 8px;
-  border: none;
-}
-
-.cat-container {
-  background: rgba(44, 47, 51, 0.75);
-  border-radius: 10px;
-  padding: 1rem;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  border: 1.5px solid rgba(160, 160, 180, 0.20);
-  width: 157px;
-  text-align: center;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  cursor: pointer;
-}
-
-.cat-container:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 12px rgba(0,0,0,0.7);
-}
-
-.cat-container img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 10px;
-}
-
-.cat-container h3 {
-  margin-top: 0;
-}
-
-@media (max-width: 768px) {
-  html, body {
-    overflow-y: auto;
+  if (direction === "left") {
+    currentBackgroundIndex = (currentBackgroundIndex - 1 + backgrounds.length) % backgrounds.length;
+  } else if (direction === "right") {
+    currentBackgroundIndex = (currentBackgroundIndex + 1) % backgrounds.length;
   }
 
-  body {
-    padding: 0.5rem;
-    align-items: center;
-    justify-content: flex-start;
+  document.body.style.backgroundImage = `url("${backgrounds[currentBackgroundIndex]}")`;
+
+  setTimeout(() => {
+    isAnimating = false;
+  }, 570);
+}
+
+leftArrow.onclick = () => setBackground("left");
+rightArrow.onclick = () => setBackground("right");
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") {
+    setBackground("left");
+  } else if (e.key === "ArrowRight") {
+    setBackground("right");
+  }
+});
+
+const statusColors = {
+  online: "#43b581",
+  idle: "#faa61a",
+  dnd: "#f04747",
+  offline: "#747f8d"
+};
+
+function showStatusIcon(status) {
+  const color = statusColors[status] || statusColors.offline;
+  statusEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${color}">ircle cx="12" cy="12" r="10"/></svg>`;
+  statusEl.style.backgroundColor = color;
+}
+
+copyBtn.title = "Copy username";
+copyBtn.onclick = () => {
+  if (usernameEl.textContent && usernameEl.textContent !== "Loading..." && usernameEl.textContent !== "N/A") {
+    navigator.clipboard.writeText(usernameEl.textContent).then(() => {
+      copyNotification.textContent = "✅ Copied!";
+      copyNotification.classList.add("show");
+      setTimeout(() => {
+        copyNotification.classList.remove("show");
+      }, 1500);
+    });
+  }
+};
+
+function parseAlbumArtUrl(rawImageUrl) {
+  if (!rawImageUrl) return null;
+
+  let albumArtUrl = "";
+
+  const indicatorHttps = "/https/";
+  const idxHttps = rawImageUrl.indexOf(indicatorHttps);
+  if (idxHttps !== -1) {
+    albumArtUrl = "https://" + rawImageUrl.substring(idxHttps + 7);
+    return albumArtUrl;
   }
 
-  .scale-wrapper {
-    transform: scale(1);
+  if (rawImageUrl.startsWith("https://") || rawImageUrl.startsWith("http://")) {
+    return rawImageUrl;
   }
 
-  .main-container {
-    flex-direction: column;
-    align-items: center;
-    gap: 1rem;
+  if (rawImageUrl.startsWith("mp:")) {
+    albumArtUrl = "https://media.discordapp.net/" + rawImageUrl;
+    return albumArtUrl;
   }
 
-  .left-container {
-    align-items: center;
-    width: 100%;
-    max-width: 320px;
+  if (rawImageUrl.startsWith("/")) {
+    albumArtUrl = "https://cdn.discordapp.com" + rawImageUrl;
+    return albumArtUrl;
   }
 
-  .card {
-    width: 100%;
-    max-width: 320px;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 1rem;
-    gap: 0.5rem;
+  return null;
+}
+
+function formatDuration(ms) {
+  if (!ms) return "";
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function getCurrentDuration(startTime, endTime) {
+  if (!startTime || !endTime) return "";
+  const now = Date.now();
+  const total = endTime - startTime;
+  const elapsed = Math.min(Math.max(0, now - startTime), total);
+  const elapsedSec = Math.floor(elapsed / 1000);
+  const totalSec = Math.floor(total / 1000);
+  const elapsedMin = Math.floor(elapsedSec / 60);
+  const elapsedS = elapsedSec % 60;
+  const totalMin = Math.floor(totalSec / 60);
+  const totalS = totalSec % 60;
+  
+  const percentage = (elapsed / total) * 100;
+  
+  return {
+    current: `${elapsedMin}:${elapsedS.toString().padStart(2, '0')}`,
+    total: `${totalMin}:${totalS.toString().padStart(2, '0')}`,
+    progress: Math.min(100, Math.max(0, percentage))
+  };
+}
+
+function getLuminance(r, g, b) {
+  const toLinear = (c) => {
+    c /= 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function applyTextColors(main, artist, album, time) {
+  appleMusicContainer.style.setProperty("--text-main", main);
+  appleMusicContainer.style.setProperty("--text-artist", artist);
+  appleMusicContainer.style.setProperty("--text-album", album);
+  appleMusicContainer.style.setProperty("--text-time", time);
+}
+
+function extractDominantColors(imageUrl, callback) {
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+
+      canvas.width = 50;
+      canvas.height = 50;
+      ctx.drawImage(img, 0, 0, 50, 50);
+
+      const data = ctx.getImageData(0, 0, 50, 50).data;
+
+      const buckets = {};
+      for (let i = 0; i < data.length; i += 4) {
+        const r = Math.round(data[i] / 32) * 32;
+        const g = Math.round(data[i + 1] / 32) * 32;
+        const b = Math.round(data[i + 2] / 32) * 32;
+        const key = `${r},${g},${b}`;
+        buckets[key] = (buckets[key] || 0) + 1;
+      }
+
+      const sorted = Object.entries(buckets)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([key]) => key.split(",").map(Number));
+
+      const color1 = sorted[0];
+      let color2 = sorted[1] || sorted[0];
+
+      for (const c of sorted) {
+        const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
+        if (dist > 60) { color2 = c; break; }
+      }
+
+      callback(
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.87)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.87)`,
+        color1,
+        color2
+      );
+    } catch (e) {
+      console.warn("Canvas CORS blocked, falling back:", e);
+      callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
+    }
+  };
+  img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
+  img.src = imageUrl;
+}
+
+function applyMusicGradient(color1, color2) {
+  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+}
+
+function resetMusicGradient() {
+  appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.75)';
+  applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
+}
+
+let musicActivityData = null;
+let presenceData = null;
+
+const ws = new WebSocket("wss://api.lanyard.rest/socket");
+
+ws.onopen = () => {
+  ws.send(JSON.stringify({ op: 2, d: { subscribe_to_ids: [DISCORD_ID] } }));
+  setInterval(() => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ op: 3 }));
+  }, 30000);
+
+  setInterval(() => {
+    if (musicActivityData && presenceData) {
+      updateMusicDisplay(musicActivityData, presenceData);
+    }
+  }, 500);
+};
+
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  if (!data.t || !data.d) return;
+
+  let presence;
+  if (data.t === "INIT_STATE") presence = data.d[DISCORD_ID];
+  else if (data.t === "PRESENCE_UPDATE") presence = data.d;
+  else return;
+
+  presenceData = presence;
+
+  if (!presence?.discord_user) {
+    usernameEl.textContent = "N/A";
+    avatarEl.src = "https://via.placeholder.com/100?text=?";
+    statusEl.innerHTML = "";
+    activityEl.textContent = "No activity";
+    appleMusicInfo.innerHTML = "Not listening to music right now";
+    resetMusicGradient();
+    lastProcessedCover = null;
+    musicActivityData = null;
+    return;
   }
 
-  .card:hover {
-    transform: none;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+  const user = presence.discord_user;
+  usernameEl.textContent = user.username;
+  const avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
+  avatarEl.src = avatarUrl;
+  
+  faviconEl.href = avatarUrl;
+  
+  const status = presence.discord_status || "offline";
+  console.log("Discord Status:", status);
+  showStatusIcon(status);
+
+  const firstActivity = (presence.activities || []).find(a => a.name && a.name !== "Custom Status");
+  activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
+
+  const musicActivity = (presence.activities || []).find(act =>
+    act && ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"].includes(act.name)
+  );
+
+  if (musicActivity) {
+    musicActivityData = musicActivity;
+    updateMusicDisplay(musicActivity, presence);
+  } else {
+    appleMusicInfo.innerHTML = "Not listening to music right now";
+    appleMusicInfo.className = "";
+    resetMusicGradient();
+    lastProcessedCover = null;
+    musicActivityData = null;
+  }
+};
+
+function updateMusicDisplay(musicActivity, presence) {
+  let cover = null;
+  let title = null;
+  let artist = null;
+  let album = null;
+  let durationInfo = null;
+
+  if (presence.listening_to_spotify && presence.spotify) {
+    cover = presence.spotify.album_art_url;
+    title = presence.spotify.song;
+    artist = presence.spotify.artist;
+    album = presence.spotify.album;
+    const start = presence.spotify.start_timestamp || 0;
+    const end = presence.spotify.end_timestamp || 0;
+    durationInfo = getCurrentDuration(start, end);
+  } 
+  else {
+    title = musicActivity.details || null;
+    artist = musicActivity.state || null;
+    
+    if (musicActivity.assets?.large_text) {
+      album = musicActivity.assets.large_text;
+    }
+    
+    if (musicActivity.timestamps?.start && musicActivity.timestamps?.end) {
+      durationInfo = getCurrentDuration(musicActivity.timestamps.start, musicActivity.timestamps.end);
+    } else if (musicActivity.timestamps?.end) {
+      const totalMs = musicActivity.timestamps.end - (musicActivity.timestamps.start || Date.now());
+      durationInfo = {
+        current: "0:00",
+        total: formatDuration(totalMs),
+        progress: 0
+      };
+    }
+
+    if (musicActivity.assets?.large_image) {
+      const rawImageUrl = musicActivity.assets.large_image;
+      cover = parseAlbumArtUrl(rawImageUrl);
+    }
   }
 
-  .cat-container,
-  .appleMusic {
-    width: 100%;
-    max-width: 320px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
+  let html = "";
+  
+  if (cover) {
+    html += `<img src="${cover}" alt="Album Art" style="border-radius: 6px;">`;
+    
+    if (cover !== lastProcessedCover) {
+      lastProcessedCover = cover;
+      extractDominantColors(cover, (color1, color2, raw1, raw2) => {
+        applyMusicGradient(color1, color2);
+
+        const lum1 = getLuminance(raw1[0], raw1[1], raw1[2]);
+        const lum2 = getLuminance(raw2[0], raw2[1], raw2[2]);
+        const avgLum = (lum1 + lum2) / 2;
+
+        if (avgLum > 0.35) {
+          applyTextColors("rgba(255,255,255,0.75)", "rgba(255,255,255,0.5)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0.45)");
+        } else {
+          applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
+        }
+      });
+    }
+  } else {
+    resetMusicGradient();
+    lastProcessedCover = null;
+  }
+  
+  if (title || artist || album || durationInfo) {
+    html += `<div class="track-info">`;
+    if (title) html += `<p class="track-name">${title}</p>`;
+    if (artist) html += `<p class="track-artist">${artist}</p>`;
+    if (album) html += `<p class="track-album">${album}</p>`;
+    if (durationInfo) {
+      html += `<div class="track-duration-bar">`;
+      html += `<span class="track-time">${durationInfo.current}</span>`;
+      html += `<div class="progress-bar"><div class="progress-fill" style="width: ${durationInfo.progress}%"></div></div>`;
+      html += `<span class="track-time-right">${durationInfo.total}</span>`;
+      html += `</div>`;
+    }
+    html += `</div>`;
   }
 
-  .cat-container:hover,
-  .appleMusic:hover {
-    transform: none;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.5);
-  }
-
-  #avatar {
-    width: 80px;
-    height: 80px;
-    margin: 0;
-  }
-
-  .user-info {
-    margin: 0;
-    flex: 1;
-    width: 100%;
-  }
-
-  .username-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  #username {
-    font-size: 1.1rem;
-    margin: 0;
-  }
-
-  #status-icon {
-    width: 12px;
-    height: 12px;
-    margin: 0;
-  }
-
-  .username-row p {
-    margin: 0;
-    font-size: 0.85rem;
-    color: #999;
-  }
-
-  #activity {
-    font-size: 0.8rem;
-    margin: 0.5rem 0 0 0;
-  }
-
-  .appleMusic {
-    height: auto;
-  }
-
-  .appleMusic h3 {
-    width: 100%;
-    text-align: center;
-    margin: 0 0 0.5rem 0;
-  }
-
-  .appleMusic-track-container {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    height: auto;
-  }
-
-  .appleMusic-track-container img {
-    width: 100px;
-    height: 100px;
-  }
-
-  .track-name,
-  .track-artist,
-  .track-album {
-    text-align: center;
-    white-space: normal;
-  }
-
-  .arrow-btn {
-    display: none;
+  if (html) {
+    appleMusicInfo.innerHTML = html;
+    appleMusicInfo.className = "appleMusic-track-container";
+  } else {
+    appleMusicInfo.innerHTML = "Listening to music";
+    appleMusicInfo.className = "";
   }
 }
+
+ws.onerror = (error) => {
+  console.error("WebSocket Error:", error);
+  appleMusicInfo.innerHTML = "Connection error";
+};
+
+ws.onclose = () => {
+  console.log("WebSocket connection closed");
+};

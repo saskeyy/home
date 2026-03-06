@@ -11,6 +11,8 @@ const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
+const cardEl = document.querySelector(".card");
+const catContainer = document.querySelector(".cat-container");
 
 const backgrounds = [
   "https://wallpapercave.com/wp/wp12265613.jpg",
@@ -22,6 +24,9 @@ const backgrounds = [
 let currentBackgroundIndex = 0;
 let isAnimating = false;
 let lastProcessedCover = null;
+
+cardEl.style.background = "rgba(44, 47, 51, 0.54)";
+catContainer.style.background = "rgba(44, 47, 51, 0.54)";
 
 function setBackground(direction) {
   if (isAnimating) return;
@@ -210,10 +215,10 @@ function extractDominantColors(imageUrl, callback) {
       );
     } catch (e) {
       console.warn("Canvas CORS blocked, falling back:", e);
-      callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
+      callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
     }
   };
-  img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
+  img.onerror = () => callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
   img.src = imageUrl;
 }
 
@@ -222,7 +227,7 @@ function applyMusicGradient(color1, color2) {
 }
 
 function resetMusicGradient() {
-  appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.75)';
+  appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.54)';
   applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
 }
 

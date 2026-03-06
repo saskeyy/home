@@ -11,6 +11,8 @@ const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
+const cardEl = document.querySelector(".card");
+const catContainer = document.querySelector(".cat-container");
 
 const backgrounds = [
   "https://wallpapercave.com/wp/wp12265613.jpg",
@@ -22,6 +24,7 @@ const backgrounds = [
 let currentBackgroundIndex = 0;
 let isAnimating = false;
 let lastProcessedCover = null;
+let lastProcessedAvatar = null;
 
 function setBackground(direction) {
   if (isAnimating) return;
@@ -210,6 +213,11 @@ function resetMusicGradient() {
   applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
 }
 
+// Katzen-Gradient einmal beim Laden
+extractDominantColors("https://i.imgur.com/DWL3ZD0.jpeg", (color1, color2) => {
+  catContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+});
+
 let musicActivityData = null;
 let presenceData = null;
 
@@ -246,7 +254,9 @@ ws.onmessage = (event) => {
     activityEl.textContent = "No activity";
     appleMusicInfo.innerHTML = "Not listening to music right now";
     resetMusicGradient();
+    cardEl.style.background = 'rgba(44, 47, 51, 0.75)';
     lastProcessedCover = null;
+    lastProcessedAvatar = null;
     musicActivityData = null;
     return;
   }
@@ -255,6 +265,13 @@ ws.onmessage = (event) => {
   usernameEl.textContent = user.username;
   const avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
   avatarEl.src = avatarUrl;
+
+  if (avatarUrl !== lastProcessedAvatar) {
+    lastProcessedAvatar = avatarUrl;
+    extractDominantColors(avatarUrl, (color1, color2) => {
+      cardEl.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+    });
+  }
   
   faviconEl.href = avatarUrl;
   

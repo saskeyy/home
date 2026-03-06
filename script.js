@@ -172,8 +172,8 @@ function extractDominantColors(imageUrl, callback) {
       }
 
       callback(
-        `rgb(${color1[0]}, ${color1[1]}, ${color1[2]})`,
-        `rgb(${color2[0]}, ${color2[1]}, ${color2[2]})`
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.87)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.87)`
       );
     } catch (e) {
       console.warn("Canvas CORS blocked, falling back:", e);
@@ -185,7 +185,7 @@ function extractDominantColors(imageUrl, callback) {
 }
 
 function applyMusicGradient(color1, color2) {
-  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}dd, ${color2}dd)`;
+  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
 }
 
 function resetMusicGradient() {

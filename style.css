@@ -238,12 +238,12 @@ body::before {
   height: 80px;
 }
 
-.appleMusic-track-container img {
-  width: 80px;
+.appleMusic-track-container {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
   height: 80px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex-shrink: 0;
+  padding-bottom: 3px;
 }
 
 .track-info {

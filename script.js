@@ -139,41 +139,46 @@ function extractDominantColors(imageUrl, callback) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.onload = () => {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
+    try {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
 
-    canvas.width = 50;
-    canvas.height = 50;
-    ctx.drawImage(img, 0, 0, 50, 50);
+      canvas.width = 50;
+      canvas.height = 50;
+      ctx.drawImage(img, 0, 0, 50, 50);
 
-    const data = ctx.getImageData(0, 0, 50, 50).data;
+      const data = ctx.getImageData(0, 0, 50, 50).data;
 
-    const buckets = {};
-    for (let i = 0; i < data.length; i += 4) {
-      const r = Math.round(data[i] / 32) * 32;
-      const g = Math.round(data[i + 1] / 32) * 32;
-      const b = Math.round(data[i + 2] / 32) * 32;
-      const key = `${r},${g},${b}`;
-      buckets[key] = (buckets[key] || 0) + 1;
+      const buckets = {};
+      for (let i = 0; i < data.length; i += 4) {
+        const r = Math.round(data[i] / 32) * 32;
+        const g = Math.round(data[i + 1] / 32) * 32;
+        const b = Math.round(data[i + 2] / 32) * 32;
+        const key = `${r},${g},${b}`;
+        buckets[key] = (buckets[key] || 0) + 1;
+      }
+
+      const sorted = Object.entries(buckets)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([key]) => key.split(",").map(Number));
+
+      const color1 = sorted[0];
+      let color2 = sorted[1] || sorted[0];
+
+      for (const c of sorted) {
+        const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
+        if (dist > 60) { color2 = c; break; }
+      }
+
+      callback(
+        `rgb(${color1[0]}, ${color1[1]}, ${color1[2]})`,
+        `rgb(${color2[0]}, ${color2[1]}, ${color2[2]})`
+      );
+    } catch (e) {
+      console.warn("Canvas CORS blocked, falling back:", e);
+      callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)");
     }
-
-    const sorted = Object.entries(buckets)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([key]) => key.split(",").map(Number));
-
-    const color1 = sorted[0];
-    let color2 = sorted[1] || sorted[0];
-
-    for (const c of sorted) {
-      const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
-      if (dist > 60) { color2 = c; break; }
-    }
-
-    callback(
-      `rgb(${color1[0]}, ${color1[1]}, ${color1[2]})`,
-      `rgb(${color2[0]}, ${color2[1]}, ${color2[2]})`
-    );
   };
   img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)");
   img.src = imageUrl;

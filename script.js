@@ -135,6 +135,21 @@ function getCurrentDuration(startTime, endTime) {
   };
 }
 
+function getLuminance(r, g, b) {
+  const toLinear = (c) => {
+    c /= 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function applyTextColors(main, artist, album, time) {
+  appleMusicContainer.style.setProperty("--text-main", main);
+  appleMusicContainer.style.setProperty("--text-artist", artist);
+  appleMusicContainer.style.setProperty("--text-album", album);
+  appleMusicContainer.style.setProperty("--text-time", time);
+}
+
 function extractDominantColors(imageUrl, callback) {
   const img = new Image();
   img.crossOrigin = "anonymous";
@@ -173,14 +188,16 @@ function extractDominantColors(imageUrl, callback) {
 
       callback(
         `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.87)`,
-        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.87)`
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.87)`,
+        color1,
+        color2
       );
     } catch (e) {
       console.warn("Canvas CORS blocked, falling back:", e);
-      callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)");
+      callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
     }
   };
-  img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)");
+  img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)", [44, 47, 51], [44, 47, 51]);
   img.src = imageUrl;
 }
 
@@ -190,6 +207,7 @@ function applyMusicGradient(color1, color2) {
 
 function resetMusicGradient() {
   appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.75)';
+  applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
 }
 
 let musicActivityData = null;
@@ -311,8 +329,18 @@ function updateMusicDisplay(musicActivity, presence) {
     
     if (cover !== lastProcessedCover) {
       lastProcessedCover = cover;
-      extractDominantColors(cover, (color1, color2) => {
+      extractDominantColors(cover, (color1, color2, raw1, raw2) => {
         applyMusicGradient(color1, color2);
+
+        const lum1 = getLuminance(raw1[0], raw1[1], raw1[2]);
+        const lum2 = getLuminance(raw2[0], raw2[1], raw2[2]);
+        const avgLum = (lum1 + lum2) / 2;
+
+        if (avgLum > 0.35) {
+          applyTextColors("#111111", "#333333", "#444444", "#555555");
+        } else {
+          applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
+        }
       });
     }
   } else {

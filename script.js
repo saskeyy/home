@@ -11,8 +11,6 @@ const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
-const cardEl = document.querySelector(".card");
-const catContainer = document.querySelector(".cat-container");
 
 const backgrounds = [
   "https://wallpapercave.com/wp/wp12265613.jpg",
@@ -24,7 +22,6 @@ const backgrounds = [
 let currentBackgroundIndex = 0;
 let isAnimating = false;
 let lastProcessedCover = null;
-let lastProcessedAvatar = null;
 
 function setBackground(direction) {
   if (isAnimating) return;
@@ -176,7 +173,6 @@ function extractDominantColors(imageUrl, callback) {
         buckets[key] = (buckets[key] || 0) + 1;
       }
 
-      // Sättigung berechnen (0 = grau, 1 = voll bunt)
       function getSaturation(r, g, b) {
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);
@@ -188,7 +184,6 @@ function extractDominantColors(imageUrl, callback) {
         .map(([key, count]) => {
           const rgb = key.split(",").map(Number);
           const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
-          // Sättigung stark gewichten: bunte Farben werden bevorzugt
           const score = count * (1 + sat * 4);
           return { rgb, count, score };
         })
@@ -196,7 +191,6 @@ function extractDominantColors(imageUrl, callback) {
         .slice(0, 10)
         .map(e => e.rgb);
 
-      // Zu helle Farben (r+g+b > 600) rausfiltern
       const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
       const pool = filtered.length >= 2 ? filtered : sorted;
 
@@ -229,12 +223,8 @@ function applyMusicGradient(color1, color2) {
 
 function resetMusicGradient() {
   appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.75)';
-  applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
+  applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
 }
-
-extractDominantColors("https://i.imgur.com/DWL3ZD0.jpeg", (color1, color2) => {
-  catContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
-});
 
 let musicActivityData = null;
 let presenceData = null;
@@ -272,9 +262,7 @@ ws.onmessage = (event) => {
     activityEl.textContent = "No activity";
     appleMusicInfo.innerHTML = "Not listening to music right now";
     resetMusicGradient();
-    cardEl.style.background = 'rgba(44, 47, 51, 0.75)';
     lastProcessedCover = null;
-    lastProcessedAvatar = null;
     musicActivityData = null;
     return;
   }
@@ -283,13 +271,6 @@ ws.onmessage = (event) => {
   usernameEl.textContent = user.username;
   const avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
   avatarEl.src = avatarUrl;
-
-  if (avatarUrl !== lastProcessedAvatar) {
-    lastProcessedAvatar = avatarUrl;
-    extractDominantColors(avatarUrl, (color1, color2) => {
-      cardEl.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
-    });
-  }
   
   faviconEl.href = avatarUrl;
   
@@ -364,18 +345,9 @@ function updateMusicDisplay(musicActivity, presence) {
     
     if (cover !== lastProcessedCover) {
       lastProcessedCover = cover;
-      extractDominantColors(cover, (color1, color2, raw1, raw2) => {
+      extractDominantColors(cover, (color1, color2) => {
         applyMusicGradient(color1, color2);
-
-        const lum1 = getLuminance(raw1[0], raw1[1], raw1[2]);
-        const lum2 = getLuminance(raw2[0], raw2[1], raw2[2]);
-        const avgLum = (lum1 + lum2) / 2;
-
-        if (avgLum > 0.35) {
-          applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
-        } else {
-          applyTextColors("#ffffff", "#999999", "#888888", "#aaaaaa");
-        }
+        applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
       });
     }
   } else {

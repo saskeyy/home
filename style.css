@@ -264,20 +264,20 @@ body::before {
 .track-name {
   font-weight: 700;
   font-size: 1rem;
-  color: #fff;
+  color: var(--text-main, #fff);
   line-height: 1.2;
 }
 
 .track-artist {
   font-size: 0.85rem;
-  color: #999;
+  color: var(--text-artist, #999);
   margin-top: 0.25rem;
   line-height: 1.2;
 }
 
 .track-album {
   font-size: 0.8rem;
-  color: #888;
+  color: var(--text-album, #888);
   margin-top: 0.15rem;
   line-height: 1.2;
 }
@@ -291,14 +291,14 @@ body::before {
 
 .track-time {
   font-size: 0.75rem;
-  color: #aaa;
+  color: var(--text-time, #aaa);
   font-weight: 500;
   min-width: 25px;
 }
 
 .track-time-right {
   font-size: 0.75rem;
-  color: #aaa;
+  color: var(--text-time, #aaa);
   font-weight: 500;
   min-width: 25px;
   text-align: right;
@@ -315,7 +315,7 @@ body::before {
 
 .progress-fill {
   height: 100%;
-  background: #bbb;
+  background: var(--text-main, #bbb);
   border-radius: 2px;
   transition: width 0.1s linear;
 }

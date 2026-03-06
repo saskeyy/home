@@ -326,12 +326,12 @@ body::before {
   align-items: center;
 }
 
-.appleMusic-track img {
-  width: 64px;
-  height: 64px;
-  border-radius: 6px;
-  object-fit: cover;
-  flex-shrink: 0;
+.appleMusic-track-container {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  height: 80px;
+  padding-bottom: 3px;
 }
 
 .appleMusic-embed {

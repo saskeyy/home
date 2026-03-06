@@ -117,8 +117,8 @@ function formatDuration(ms) {
 function getCurrentDuration(startTime, endTime) {
   if (!startTime || !endTime) return "";
   const now = Date.now();
-  const elapsed = Math.max(0, now - startTime);
   const total = endTime - startTime;
+  const elapsed = Math.min(Math.max(0, now - startTime), total);
   const elapsedSec = Math.floor(elapsed / 1000);
   const totalSec = Math.floor(total / 1000);
   const elapsedMin = Math.floor(elapsedSec / 60);
@@ -135,36 +135,52 @@ function getCurrentDuration(startTime, endTime) {
   };
 }
 
-// NEU: Colormind API nutzen um dominante Farben zu extrahieren
 function extractDominantColors(imageUrl, callback) {
-  const payload = {
-    model: "default",
-    input: [[imageUrl, -1, -1, -1, -1]]
-  };
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
 
-  fetch("https://colormind.io/api/", {
-    method: "POST",
-    body: JSON.stringify(payload)
-  })
-  .then(response => response.json())
-  .then(data => {
-    if (data.result && data.result.length >= 2) {
-      const color1 = `rgb(${data.result[0][0]}, ${data.result[0][1]}, ${data.result[0][2]})`;
-      const color2 = `rgb(${data.result[1][0]}, ${data.result[1][1]}, ${data.result[1][2]})`;
-      callback(color1, color2);
-    } else {
-      callback('rgba(44, 47, 51, 0.75)', 'rgba(44, 47, 51, 0.75)');
+    canvas.width = 50;
+    canvas.height = 50;
+    ctx.drawImage(img, 0, 0, 50, 50);
+
+    const data = ctx.getImageData(0, 0, 50, 50).data;
+
+    const buckets = {};
+    for (let i = 0; i < data.length; i += 4) {
+      const r = Math.round(data[i] / 32) * 32;
+      const g = Math.round(data[i + 1] / 32) * 32;
+      const b = Math.round(data[i + 2] / 32) * 32;
+      const key = `${r},${g},${b}`;
+      buckets[key] = (buckets[key] || 0) + 1;
     }
-  })
-  .catch(error => {
-    console.error("Color extraction error:", error);
-    callback('rgba(44, 47, 51, 0.75)', 'rgba(44, 47, 51, 0.75)');
-  });
+
+    const sorted = Object.entries(buckets)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([key]) => key.split(",").map(Number));
+
+    const color1 = sorted[0];
+    let color2 = sorted[1] || sorted[0];
+
+    for (const c of sorted) {
+      const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
+      if (dist > 60) { color2 = c; break; }
+    }
+
+    callback(
+      `rgb(${color1[0]}, ${color1[1]}, ${color1[2]})`,
+      `rgb(${color2[0]}, ${color2[1]}, ${color2[2]})`
+    );
+  };
+  img.onerror = () => callback("rgba(44, 47, 51, 0.75)", "rgba(44, 47, 51, 0.75)");
+  img.src = imageUrl;
 }
 
-// Diagonal Gradient von oben-rechts nach unten-links
 function applyMusicGradient(color1, color2) {
-  spotifyContainer.style.background = `linear-gradient(to bottom left, ${color1}dd, ${color2}dd)`;
+  spotifyContainer.style.background = `linear-gradient(to bottom right, ${color1}dd, ${color2}dd)`;
 }
 
 function resetMusicGradient() {

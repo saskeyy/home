@@ -203,8 +203,8 @@ function extractDominantColors(imageUrl, callback) {
       }
 
       callback(
-        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.44)`,
-        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.44)`,
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.54)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`,
         color1,
         color2
       );

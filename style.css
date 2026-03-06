@@ -497,7 +497,12 @@ body::before {
     white-space: normal;
   }
 
+  .progress-bar {
+    min-width: 200px;
+  }
+
   .arrow-btn {
     display: none;
   }
 }
+

@@ -176,11 +176,27 @@ function extractDominantColors(imageUrl, callback) {
         buckets[key] = (buckets[key] || 0) + 1;
       }
 
-      const sorted = Object.entries(buckets)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([key]) => key.split(",").map(Number));
+      // Sättigung berechnen (0 = grau, 1 = voll bunt)
+      function getSaturation(r, g, b) {
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        if (max === 0) return 0;
+        return (max - min) / max;
+      }
 
+      const sorted = Object.entries(buckets)
+        .map(([key, count]) => {
+          const rgb = key.split(",").map(Number);
+          const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
+          // Sättigung stark gewichten: bunte Farben werden bevorzugt
+          const score = count * (1 + sat * 4);
+          return { rgb, count, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10)
+        .map(e => e.rgb);
+
+      // Zu helle Farben (r+g+b > 600) rausfiltern
       const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
       const pool = filtered.length >= 2 ? filtered : sorted;
 

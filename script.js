@@ -162,18 +162,19 @@ function extractDominantColors(imageUrl, callback) {
     try {
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
-
-      canvas.width = 50;
-      canvas.height = 50;
-      ctx.drawImage(img, 0, 0, 50, 50);
-
-      const data = ctx.getImageData(0, 0, 50, 50).data;
+      canvas.width = 100;
+      canvas.height = 100;
+      ctx.drawImage(img, 0, 0, 100, 100);
+      const data = ctx.getImageData(0, 0, 100, 100).data;
 
       const buckets = {};
+      const bucketSize = 16;
       for (let i = 0; i < data.length; i += 4) {
-        const r = Math.round(data[i] / 32) * 32;
-        const g = Math.round(data[i + 1] / 32) * 32;
-        const b = Math.round(data[i + 2] / 32) * 32;
+        const r = Math.floor(data[i] / bucketSize) * bucketSize;
+        const g = Math.floor(data[i + 1] / bucketSize) * bucketSize;
+        const b = Math.floor(data[i + 2] / bucketSize) * bucketSize;
+        const alpha = data[i + 3];
+        if (alpha < 128) continue;
         const key = `${r},${g},${b}`;
         buckets[key] = (buckets[key] || 0) + 1;
       }
@@ -181,45 +182,46 @@ function extractDominantColors(imageUrl, callback) {
       function getSaturation(r, g, b) {
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);
-        if (max === 0) return 0;
-        return (max - min) / max;
+        return max === 0 ? 0 : (max - min) / max;
+      }
+
+      function getLuminance(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       }
 
       const sorted = Object.entries(buckets)
         .map(([key, count]) => {
-          const rgb = key.split(",").map(Number);
-          const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
-          const score = count * (1 + sat * 4);
-          return { rgb, count, score };
+          const [r, g, b] = key.split(',').map(Number);
+          const sat = getSaturation(r, g, b);
+          const lum = getLuminance(r, g, b);
+          const score = count * (1 + sat * 3) * (0.3 + lum * 0.7);
+          return { rgb: [r, g, b], count, score };
         })
         .sort((a, b) => b.score - a.score)
-        .slice(0, 10)
-        .map(e => e.rgb);
+        .slice(0, 8);
 
-      const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
-      const pool = filtered.length >= 2 ? filtered : sorted;
+      const filtered = sorted.filter(c => getLuminance(...c.rgb) < 0.6 && c.rgb.reduce((a,b)=>a+b,0) < 500);
+      const pool = filtered.length >= 2 ? filtered.slice(0,4) : sorted.slice(0,4);
 
-      const color1 = pool[0];
-      let color2 = pool[1] || pool[0];
-
-      for (const c of pool) {
-        const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
-        if (dist > 60) { color2 = c; break; }
+      const color1 = pool[0].rgb;
+      let color2 = pool[1]?.rgb || color1;
+      for (const c of pool.slice(1)) {
+        const dist = Math.hypot(...color1.map((v,i) => v - c.rgb[i]));
+        if (dist > 80) { color2 = c.rgb; break; }
       }
 
-      callback(
-        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.54)`,
-        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`,
-        color1,
-        color2
-      );
+      const color1Rgba = `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.6)`;
+      const color2Rgba = `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.6)`;
+      callback(color1Rgba, color2Rgba, color1, color2);
     } catch (e) {
-      console.warn("Canvas CORS blocked, falling back:", e);
-      callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
+      callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44,47,51], [54,57,61]);
     }
   };
-  img.onerror = () => callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
-  img.src = imageUrl;
+  img.onerror = () => {
+    callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44,47,51], [54,57,61]);
+  };
+  img.src = imageUrl + (imageUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
 }
 
 function applyMusicGradient(color1, color2) {

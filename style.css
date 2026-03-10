@@ -165,7 +165,7 @@ body::before {
 }
 
 #status-icon svg {
-  display: none;
+  display: block;
 }
 
 #copyBtn {
@@ -255,7 +255,9 @@ body::before {
   overflow: hidden;
 }
 
-.track-name, .track-artist, .track-album {
+.track-name,
+.track-artist,
+.track-album {
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -325,14 +327,6 @@ body::before {
   display: flex;
   gap: 1rem;
   align-items: center;
-}
-
-.appleMusic-track-container {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-  height: 80px;
-  padding-bottom: 3px;
 }
 
 .appleMusic-embed {
@@ -505,4 +499,3 @@ body::before {
     display: none;
   }
 }
-

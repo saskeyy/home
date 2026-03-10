@@ -114,78 +114,67 @@ function applyTextColors(main, artist, album, time) {
 }
 
 function extractDominantColors(imageUrl, callback) {
-  function tryLoad(url, isRetry) {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        canvas.width = 50;
-        canvas.height = 50;
-        ctx.drawImage(img, 0, 0, 50, 50);
-        const data = ctx.getImageData(0, 0, 50, 50).data;
+  const proxyUrl = "https://corsproxy.io/?" + encodeURIComponent(imageUrl);
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = 50;
+      canvas.height = 50;
+      ctx.drawImage(img, 0, 0, 50, 50);
+      const data = ctx.getImageData(0, 0, 50, 50).data;
 
-        const buckets = {};
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 128) continue;
-          const r = Math.round(data[i] / 32) * 32;
-          const g = Math.round(data[i + 1] / 32) * 32;
-          const b = Math.round(data[i + 2] / 32) * 32;
-          const key = `${r},${g},${b}`;
-          buckets[key] = (buckets[key] || 0) + 1;
-        }
-
-        function getSaturation(r, g, b) {
-          const max = Math.max(r, g, b);
-          const min = Math.min(r, g, b);
-          return max === 0 ? 0 : (max - min) / max;
-        }
-
-        const sorted = Object.entries(buckets)
-          .map(([key, count]) => {
-            const rgb = key.split(",").map(Number);
-            const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
-            const score = count * (1 + sat * 4);
-            return { rgb, score };
-          })
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 10)
-          .map(e => e.rgb);
-
-        const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
-        const pool = filtered.length >= 2 ? filtered : sorted;
-
-        const color1 = pool[0];
-        let color2 = pool[1] || pool[0];
-        for (const c of pool) {
-          const dist = Math.abs(c[0]-color1[0]) + Math.abs(c[1]-color1[1]) + Math.abs(c[2]-color1[2]);
-          if (dist > 60) { color2 = c; break; }
-        }
-
-        callback(
-          `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.54)`,
-          `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`,
-          color1, color2
-        );
-      } catch (e) {
-        if (!isRetry) {
-          tryLoad("https://corsproxy.io/?" + encodeURIComponent(imageUrl), true);
-        } else {
-          callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
-        }
+      const buckets = {};
+      for (let i = 0; i < data.length; i += 4) {
+        const r = Math.round(data[i] / 32) * 32;
+        const g = Math.round(data[i + 1] / 32) * 32;
+        const b = Math.round(data[i + 2] / 32) * 32;
+        const key = `${r},${g},${b}`;
+        buckets[key] = (buckets[key] || 0) + 1;
       }
-    };
-    img.onerror = () => {
-      if (!isRetry) {
-        tryLoad("https://corsproxy.io/?" + encodeURIComponent(imageUrl), true);
-      } else {
-        callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
+
+      function getSaturation(r, g, b) {
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        if (max === 0) return 0;
+        return (max - min) / max;
       }
-    };
-    img.src = url;
-  }
-  tryLoad(imageUrl, false);
+
+      const sorted = Object.entries(buckets)
+        .map(([key, count]) => {
+          const rgb = key.split(",").map(Number);
+          const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
+          const score = count * (1 + sat * 4);
+          return { rgb, count, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10)
+        .map(e => e.rgb);
+
+      const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
+      const pool = filtered.length >= 2 ? filtered : sorted;
+
+      const color1 = pool[0];
+      let color2 = pool[1] || pool[0];
+      for (const c of pool) {
+        const dist = Math.abs(c[0]-color1[0]) + Math.abs(c[1]-color1[1]) + Math.abs(c[2]-color1[2]);
+        if (dist > 60) { color2 = c; break; }
+      }
+
+      callback(
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.54)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`,
+        color1, color2
+      );
+    } catch (e) {
+      console.warn("Color extraction failed:", e);
+      callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
+    }
+  };
+  img.onerror = () => callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
+  img.src = proxyUrl;
 }
 
 function applyMusicGradient(color1, color2) {

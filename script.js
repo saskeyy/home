@@ -114,7 +114,7 @@ function applyTextColors(main, artist, album, time) {
 }
 
 function extractDominantColors(imageUrl, callback) {
-  const proxyUrl = "https://corsproxy.io/?" + encodeURIComponent(imageUrl);
+  const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(imageUrl);
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.onload = () => {

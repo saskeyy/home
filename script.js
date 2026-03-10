@@ -201,27 +201,30 @@ function extractDominantColors(imageUrl, callback) {
         .sort((a, b) => b.score - a.score)
         .slice(0, 8);
 
-      const filtered = sorted.filter(c => getLuminance(...c.rgb) < 0.6 && c.rgb.reduce((a,b)=>a+b,0) < 500);
-      const pool = filtered.length >= 2 ? filtered.slice(0,4) : sorted.slice(0,4);
+      const filtered = sorted.filter(c => getLuminance(...c.rgb) < 0.6 && c.rgb.reduce((a, b) => a + b, 0) < 500);
+      const pool = filtered.length >= 2 ? filtered.slice(0, 4) : sorted.slice(0, 4);
 
       const color1 = pool[0].rgb;
       let color2 = pool[1]?.rgb || color1;
       for (const c of pool.slice(1)) {
-        const dist = Math.hypot(...color1.map((v,i) => v - c.rgb[i]));
+        const dist = Math.hypot(...color1.map((v, i) => v - c.rgb[i]));
         if (dist > 80) { color2 = c.rgb; break; }
       }
 
-      const color1Rgba = `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.6)`;
-      const color2Rgba = `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.6)`;
-      callback(color1Rgba, color2Rgba, color1, color2);
+      callback(
+        `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.6)`,
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.6)`,
+        color1,
+        color2
+      );
     } catch (e) {
-      callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44,47,51], [54,57,61]);
+      callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44, 47, 51], [54, 57, 61]);
     }
   };
   img.onerror = () => {
-    callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44,47,51], [54,57,61]);
+    callback("rgba(44, 47, 51, 0.6)", "rgba(54, 57, 61, 0.6)", [44, 47, 51], [54, 57, 61]);
   };
-  img.src = imageUrl + (imageUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+  img.src = `https://corsproxy.io/?url=${encodeURIComponent(imageUrl)}`;
 }
 
 function applyMusicGradient(color1, color2) {

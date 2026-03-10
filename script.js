@@ -33,12 +33,14 @@ function setBackground(direction) {
   isAnimating = true;
 
   if (direction === "left") {
-    currentBackgroundIndex = (currentBackgroundIndex - 1 + backgrounds.length) % backgrounds.length;
+    currentBackgroundIndex =
+      (currentBackgroundIndex - 1 + backgrounds.length) % backgrounds.length;
   } else if (direction === "right") {
     currentBackgroundIndex = (currentBackgroundIndex + 1) % backgrounds.length;
   }
 
-  document.body.style.backgroundImage = `url("${backgrounds[currentBackgroundIndex]}")`;
+  document.body.style.backgroundImage =
+    `url("${backgrounds[currentBackgroundIndex]}")`;
 
   setTimeout(() => {
     isAnimating = false;
@@ -65,13 +67,21 @@ const statusColors = {
 
 function showStatusIcon(status) {
   const color = statusColors[status] || statusColors.offline;
-  statusEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${color}">ircle cx="12" cy="12" r="10"/></svg>`;
+  statusEl.innerHTML = `
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}">
+      <circle cx="12" cy="12" r="10" />
+    </svg>`;
   statusEl.style.backgroundColor = color;
 }
 
+// Copy username
 copyBtn.title = "Copy username";
 copyBtn.onclick = () => {
-  if (usernameEl.textContent && usernameEl.textContent !== "Loading..." && usernameEl.textContent !== "N/A") {
+  if (
+    usernameEl.textContent &&
+    usernameEl.textContent !== "Loading..." &&
+    usernameEl.textContent !== "N/A"
+  ) {
     navigator.clipboard.writeText(usernameEl.textContent).then(() => {
       copyNotification.textContent = "✅ Copied!";
       copyNotification.classList.add("show");
@@ -81,6 +91,8 @@ copyBtn.onclick = () => {
     });
   }
 };
+
+// --- Music / Color extraction helpers ---
 
 function parseAlbumArtUrl(rawImageUrl) {
   if (!rawImageUrl) return null;
@@ -94,7 +106,10 @@ function parseAlbumArtUrl(rawImageUrl) {
     return albumArtUrl;
   }
 
-  if (rawImageUrl.startsWith("https://") || rawImageUrl.startsWith("http://")) {
+  if (
+    rawImageUrl.startsWith("https://") ||
+    rawImageUrl.startsWith("http://")
+  ) {
     return rawImageUrl;
   }
 
@@ -116,7 +131,7 @@ function formatDuration(ms) {
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 function getCurrentDuration(startTime, endTime) {
@@ -130,22 +145,14 @@ function getCurrentDuration(startTime, endTime) {
   const elapsedS = elapsedSec % 60;
   const totalMin = Math.floor(totalSec / 60);
   const totalS = totalSec % 60;
-  
+
   const percentage = (elapsed / total) * 100;
-  
+
   return {
-    current: `${elapsedMin}:${elapsedS.toString().padStart(2, '0')}`,
-    total: `${totalMin}:${totalS.toString().padStart(2, '0')}`,
+    current: `${elapsedMin}:${elapsedS.toString().padStart(2, "0")}`,
+    total: `${totalMin}:${totalS.toString().padStart(2, "0")}`,
     progress: Math.min(100, Math.max(0, percentage))
   };
-}
-
-function getLuminance(r, g, b) {
-  const toLinear = (c) => {
-    c /= 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-  };
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
 }
 
 function applyTextColors(main, artist, album, time) {
@@ -155,6 +162,17 @@ function applyTextColors(main, artist, album, time) {
   appleMusicContainer.style.setProperty("--text-time", time);
 }
 
+function applyMusicGradient(color1, color2) {
+  appleMusicContainer.style.background =
+    `linear-gradient(to bottom right, ${color1}, ${color2})`;
+}
+
+function resetMusicGradient() {
+  appleMusicContainer.style.background = "rgba(44, 47, 51, 0.54)";
+  applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
+}
+
+// Versuch, dominante Farben zu holen – bei CORS-Fehler Fallback-Farben
 function extractDominantColors(imageUrl, callback) {
   const img = new Image();
   img.crossOrigin = "anonymous";
@@ -194,42 +212,51 @@ function extractDominantColors(imageUrl, callback) {
         })
         .sort((a, b) => b.score - a.score)
         .slice(0, 10)
-        .map(e => e.rgb);
+        .map((e) => e.rgb);
 
-      const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
+      const filtered = sorted.filter(
+        ([r, g, b]) => r + g + b <= 600
+      );
       const pool = filtered.length >= 2 ? filtered : sorted;
 
       const color1 = pool[0];
       let color2 = pool[1] || pool[0];
 
       for (const c of pool) {
-        const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
-        if (dist > 60) { color2 = c; break; }
+        const dist =
+          Math.abs(c[0] - color1[0]) +
+          Math.abs(c[1] - color1[1]) +
+          Math.abs(c[2] - color1[2]);
+        if (dist > 60) {
+          color2 = c;
+          break;
+        }
       }
 
       callback(
         `rgba(${color1[0]}, ${color1[1]}, ${color1[2]}, 0.54)`,
-        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`,
-        color1,
-        color2
+        `rgba(${color2[0]}, ${color2[1]}, ${color2[2]}, 0.54)`
       );
     } catch (e) {
-      console.warn("Canvas CORS blocked, falling back:", e);
-      callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
+      console.warn("Canvas CORS blocked, fallback gradient:", e);
+      // Fallback-Farben, damit du trotzdem einen „farbigen“ Look hast
+      callback(
+        "rgba(180, 50, 90, 0.54)",
+        "rgba(80, 30, 120, 0.54)"
+      );
     }
   };
-  img.onerror = () => callback("rgba(44, 47, 51, 0.54)", "rgba(44, 47, 51, 0.54)", [44, 47, 51], [44, 47, 51]);
+  img.onerror = () => {
+    console.warn("Album art load error, using fallback gradient");
+    callback(
+      "rgba(180, 50, 90, 0.54)",
+      "rgba(80, 30, 120, 0.54)"
+    );
+  };
   img.src = imageUrl;
 }
 
-function applyMusicGradient(color1, color2) {
-  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
-}
-
-function resetMusicGradient() {
-  appleMusicContainer.style.background = 'rgba(44, 47, 51, 0.54)';
-  applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
-}
+// Presence / Music
 
 let musicActivityData = null;
 let presenceData = null;
@@ -237,7 +264,9 @@ let presenceData = null;
 const ws = new WebSocket("wss://api.lanyard.rest/socket");
 
 ws.onopen = () => {
-  ws.send(JSON.stringify({ op: 2, d: { subscribe_to_ids: [DISCORD_ID] } }));
+  ws.send(
+    JSON.stringify({ op: 2, d: { subscribe_to_ids: [DISCORD_ID] } })
+  );
   setInterval(() => {
     if (ws.readyState === 1) ws.send(JSON.stringify({ op: 3 }));
   }, 30000);
@@ -274,20 +303,31 @@ ws.onmessage = (event) => {
 
   const user = presence.discord_user;
   usernameEl.textContent = user.username;
-  const avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
+  const avatarUrl =
+    `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
   avatarEl.src = avatarUrl;
-  
   faviconEl.href = avatarUrl;
-  
+
   const status = presence.discord_status || "offline";
-  console.log("Discord Status:", status);
   showStatusIcon(status);
 
-  const firstActivity = (presence.activities || []).find(a => a.name && a.name !== "Custom Status");
-  activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
+  const firstActivity = (presence.activities || []).find(
+    (a) => a.name && a.name !== "Custom Status"
+  );
+  activityEl.textContent = firstActivity
+    ? `Activity: ${firstActivity.name}`
+    : "No activity";
 
-  const musicActivity = (presence.activities || []).find(act =>
-    act && ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"].includes(act.name)
+  const musicActivity = (presence.activities || []).find(
+    (act) =>
+      act &&
+      [
+        "Spotify",
+        "Apple Music",
+        "Windows Media Player",
+        "Cider",
+        "iTunes"
+      ].includes(act.name)
   );
 
   if (musicActivity) {
@@ -317,19 +357,26 @@ function updateMusicDisplay(musicActivity, presence) {
     const start = presence.spotify.start_timestamp || 0;
     const end = presence.spotify.end_timestamp || 0;
     durationInfo = getCurrentDuration(start, end);
-  } 
-  else {
+  } else {
     title = musicActivity.details || null;
     artist = musicActivity.state || null;
-    
+
     if (musicActivity.assets?.large_text) {
       album = musicActivity.assets.large_text;
     }
-    
-    if (musicActivity.timestamps?.start && musicActivity.timestamps?.end) {
-      durationInfo = getCurrentDuration(musicActivity.timestamps.start, musicActivity.timestamps.end);
+
+    if (
+      musicActivity.timestamps?.start &&
+      musicActivity.timestamps?.end
+    ) {
+      durationInfo = getCurrentDuration(
+        musicActivity.timestamps.start,
+        musicActivity.timestamps.end
+      );
     } else if (musicActivity.timestamps?.end) {
-      const totalMs = musicActivity.timestamps.end - (musicActivity.timestamps.start || Date.now());
+      const totalMs =
+        musicActivity.timestamps.end -
+        (musicActivity.timestamps.start || Date.now());
       durationInfo = {
         current: "0:00",
         total: formatDuration(totalMs),
@@ -344,10 +391,10 @@ function updateMusicDisplay(musicActivity, presence) {
   }
 
   let html = "";
-  
+
   if (cover) {
     html += `<img src="${cover}" alt="Album Art" style="border-radius: 6px;">`;
-    
+
     if (cover !== lastProcessedCover) {
       lastProcessedCover = cover;
       extractDominantColors(cover, (color1, color2) => {
@@ -359,12 +406,18 @@ function updateMusicDisplay(musicActivity, presence) {
     resetMusicGradient();
     lastProcessedCover = null;
   }
-  
+
   if (title || artist || album || durationInfo) {
     html += `<div class="track-info">`;
-    if (title) html += `<p class="track-name">${title}</p>`;
-    if (artist) html += `<p class="track-artist">${artist}</p>`;
-    if (album) html += `<p class="track-album">${album}</p>`;
+    if (title) {
+      html += `<p class="track-name">${title}</p>`;
+    }
+    if (artist) {
+      html += `<p class="track-artist">${artist}</p>`;
+    }
+    if (album) {
+      html += `<p class="track-album">${album}</p>`;
+    }
     if (durationInfo) {
       html += `<div class="track-duration-bar">`;
       html += `<span class="track-time">${durationInfo.current}</span>`;

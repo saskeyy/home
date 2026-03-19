@@ -255,12 +255,25 @@ function extractDominantColors(imageUrl, callback) {
 }
 
 function applyMusicGradient(color1, color2, rgb1, rgb2) {
+  function getLightness(rgb) {
+    const [r, g, b] = rgb.map(v => v / 255);
+    return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+  }
+
+  let dark, light;
+  if (getLightness(rgb1) <= getLightness(rgb2)) {
+    dark = color1; light = color2;
+  } else {
+    dark = color2; light = color1;
+  }
+
   let gradient;
   if (rgb1 && rgb2 && getSaturationFromRgb(rgb1) > 0.25 && getSaturationFromRgb(rgb2) > 0.25) {
-    gradient = `linear-gradient(to bottom right, ${color1} 0%, ${color1} 35%, ${color2} 65%, ${color2} 100%)`;
+    gradient = `linear-gradient(to bottom right, ${dark} 0%, ${dark} 35%, ${light} 65%, ${light} 100%)`;
   } else {
-    gradient = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+    gradient = `linear-gradient(to bottom right, ${dark}, ${light})`;
   }
+
   appleMusicContainer.style.background = gradient;
   cardEl.style.background = gradient;
   catContainer.style.background = gradient;

@@ -144,6 +144,47 @@ function boostSaturation(rgb, amount) {
   ];
 }
 
+function darkenIfBright(rgb) {
+  let [r, g, b] = rgb.map(v => v / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) { h = s = 0; }
+  else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  if (l <= 0.55) return rgb;
+  l = Math.max(0, l - 0.15);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1; if (t > 1) t -= 1;
+    if (t < 1/6) return p + (q - p) * 6 * t;
+    if (t < 1/2) return q;
+    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+    return p;
+  };
+  return [
+    Math.round(hue2rgb(p, q, h + 1/3) * 255),
+    Math.round(hue2rgb(p, q, h) * 255),
+    Math.round(hue2rgb(p, q, h - 1/3) * 255)
+  ];
+}
+
+function getSaturationFromRgb(rgb) {
+  const [r, g, b] = rgb.map(v => v / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max === 0) return 0;
+  const l = (max + min) / 2;
+  const d = max - min;
+  return l > 0.5 ? d / (2 - max - min) : d / (max + min);
+}
+
 function extractDominantColors(imageUrl, callback) {
   const proxyUrl = "https://images.weserv.nl/?url=" + encodeURIComponent(imageUrl);
   const img = new Image();
@@ -196,11 +237,13 @@ function extractDominantColors(imageUrl, callback) {
 
       const boosted1 = boostSaturation(color1, 0.05);
       const boosted2 = boostSaturation(color2, 0.05);
+      const final1 = darkenIfBright(boosted1);
+      const final2 = darkenIfBright(boosted2);
 
       callback(
-        `rgba(${boosted1[0]}, ${boosted1[1]}, ${boosted1[2]}, 0.54)`,
-        `rgba(${boosted2[0]}, ${boosted2[1]}, ${boosted2[2]}, 0.54)`,
-        boosted1, boosted2
+        `rgba(${final1[0]}, ${final1[1]}, ${final1[2]}, 0.54)`,
+        `rgba(${final2[0]}, ${final2[1]}, ${final2[2]}, 0.54)`,
+        final1, final2
       );
     } catch (e) {
       console.warn("Color extraction failed:", e);
@@ -211,10 +254,16 @@ function extractDominantColors(imageUrl, callback) {
   img.src = proxyUrl;
 }
 
-function applyMusicGradient(color1, color2) {
-  appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
-  cardEl.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
-  catContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+function applyMusicGradient(color1, color2, rgb1, rgb2) {
+  let gradient;
+  if (rgb1 && rgb2 && getSaturationFromRgb(rgb1) > 0.25 && getSaturationFromRgb(rgb2) > 0.25) {
+    gradient = `linear-gradient(to bottom right, ${color1} 0%, ${color1} 35%, ${color2} 65%, ${color2} 100%)`;
+  } else {
+    gradient = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+  }
+  appleMusicContainer.style.background = gradient;
+  cardEl.style.background = gradient;
+  catContainer.style.background = gradient;
 }
 
 function resetMusicGradient() {
@@ -317,8 +366,8 @@ function updateMusicDisplay(musicActivity, presence) {
     html += `<img src="${cover}" alt="Album Art" style="border-radius: 6px;">`;
     if (cover !== lastProcessedCover) {
       lastProcessedCover = cover;
-      extractDominantColors(cover, (color1, color2) => {
-        applyMusicGradient(color1, color2);
+      extractDominantColors(cover, (color1, color2, rgb1, rgb2) => {
+        applyMusicGradient(color1, color2, rgb1, rgb2);
         applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
       });
     }

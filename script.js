@@ -269,7 +269,7 @@ function applyMusicGradient(color1, color2, rgb1, rgb2) {
 
   let gradient;
   if (rgb1 && rgb2 && getSaturationFromRgb(rgb1) > 0.25 && getSaturationFromRgb(rgb2) > 0.25) {
-    gradient = `linear-gradient(to bottom right, ${dark} 0%, ${dark} 35%, ${light} 65%, ${light} 100%)`;
+    gradient = `linear-gradient(to bottom right, ${dark} 0%, ${dark} 25%, ${light} 75%, ${light} 100%)`;
   } else {
     gradient = `linear-gradient(to bottom right, ${dark}, ${light})`;
   }

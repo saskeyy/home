@@ -158,8 +158,8 @@ function darkenIfBright(rgb) {
       case b: h = ((r - g) / d + 4) / 6; break;
     }
   }
-  if (l <= 0.55) return rgb;
-  l = Math.max(0, l - 0.15);
+  if (l <= 0.45) return rgb;
+  l = Math.max(0, l - 0.28);
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
   const p = 2 * l - q;
   const hue2rgb = (p, q, t) => {

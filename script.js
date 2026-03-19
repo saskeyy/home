@@ -274,15 +274,17 @@ function applyMusicGradient(color1, color2, rgb1, rgb2) {
     gradient = `linear-gradient(to bottom right, ${dark}, ${light})`;
   }
 
-  appleMusicContainer.style.background = gradient;
-  cardEl.style.background = gradient;
-  catContainer.style.background = gradient;
+  [appleMusicContainer, cardEl, catContainer].forEach(el => {
+    el.style.background = gradient;
+    el.style.borderColor = "transparent";
+  });
 }
 
 function resetMusicGradient() {
-  appleMusicContainer.style.background = "rgba(44, 47, 51, 0.54)";
-  cardEl.style.background = "rgba(44, 47, 51, 0.54)";
-  catContainer.style.background = "rgba(44, 47, 51, 0.54)";
+  [appleMusicContainer, cardEl, catContainer].forEach(el => {
+    el.style.background = "rgba(44, 47, 51, 0.54)";
+    el.style.borderColor = "rgba(160, 160, 180, 0.20)";
+  });
   applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
 }
 

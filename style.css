@@ -34,11 +34,11 @@ pointer-events: none;
 @keyframes slideInDown {
 from {
 opacity: 0;
-transform: translateY(-24px);
+translate: 0 -24px;
 }
 to {
 opacity: 1;
-transform: translateY(0);
+translate: 0 0;
 }
 }
 

@@ -213,10 +213,14 @@ function extractDominantColors(imageUrl, callback) {
 
 function applyMusicGradient(color1, color2) {
   appleMusicContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+  cardEl.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
+  catContainer.style.background = `linear-gradient(to bottom right, ${color1}, ${color2})`;
 }
 
 function resetMusicGradient() {
   appleMusicContainer.style.background = "rgba(44, 47, 51, 0.54)";
+  cardEl.style.background = "rgba(44, 47, 51, 0.54)";
+  catContainer.style.background = "rgba(44, 47, 51, 0.54)";
   applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
 }
 

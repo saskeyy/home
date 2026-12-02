@@ -11,8 +11,15 @@ const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
-const cardEl = document.querySelector(".card");
-const catContainer = document.querySelector(".cat-container");
+const mainEl = document.getElementById("mainContainer");
+const flowBoxes = document.querySelectorAll(".flow");
+const bgLayers = [document.getElementById("bgA"), document.getElementById("bgB")];
+const rootEl = document.documentElement;
+
+const placeholderAvatar = "data:image/svg+xml;utf8," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2b2d33"/><text x="50" y="63" font-size="42" text-anchor="middle" fill="#8a8f98" font-family="sans-serif">?</text></svg>'
+);
+const defaultAvatar = "https://cdn.discordapp.com/embed/avatars/0.png";
 
 const backgrounds = [
   "https://wallpapercave.com/wp/wp12265613.jpg",
@@ -21,23 +28,61 @@ const backgrounds = [
   "https://wallpapercave.com/wp/wp12155382.jpg"
 ];
 
+const statusColors = {
+  online: "#43b581",
+  idle: "#faa61a",
+  dnd: "#f04747",
+  offline: "#747f8d"
+};
+
+const statusLabels = {
+  online: "Online",
+  idle: "Idle",
+  dnd: "Do not disturb",
+  offline: "Offline"
+};
+
+const neutralColors = [[58, 62, 72], [28, 30, 38]];
+
 let currentBackgroundIndex = 0;
+let activeBgLayer = 0;
 let isAnimating = false;
 let lastProcessedCover = null;
+let renderedTrackKey = null;
+let musicActivityData = null;
+let presenceData = null;
+let copyTimeout = null;
+let ws = null;
+let heartbeat = null;
+let reconnectTimer = null;
 
-cardEl.style.background = "rgba(44, 47, 51, 0.54)";
-catContainer.style.background = "rgba(44, 47, 51, 0.54)";
+avatarEl.src = placeholderAvatar;
+bgLayers[0].style.backgroundImage = `url("${backgrounds[0]}")`;
 
 function setBackground(direction) {
   if (isAnimating) return;
   isAnimating = true;
+
   if (direction === "left") {
     currentBackgroundIndex = (currentBackgroundIndex - 1 + backgrounds.length) % backgrounds.length;
   } else if (direction === "right") {
     currentBackgroundIndex = (currentBackgroundIndex + 1) % backgrounds.length;
   }
-  document.body.style.backgroundImage = `url("${backgrounds[currentBackgroundIndex]}")`;
-  setTimeout(() => { isAnimating = false; }, 570);
+
+  const nextLayer = 1 - activeBgLayer;
+  const incoming = bgLayers[nextLayer];
+  const outgoing = bgLayers[activeBgLayer];
+
+  incoming.style.backgroundImage = `url("${backgrounds[currentBackgroundIndex]}")`;
+  incoming.style.zIndex = "-3";
+  outgoing.style.zIndex = "-4";
+  incoming.classList.add("visible");
+  activeBgLayer = nextLayer;
+
+  setTimeout(() => {
+    outgoing.classList.remove("visible");
+    isAnimating = false;
+  }, 700);
 }
 
 leftArrow.onclick = () => setBackground("left");
@@ -48,29 +93,66 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") setBackground("right");
 });
 
-const statusColors = {
-  online: "#43b581",
-  idle: "#faa61a",
-  dnd: "#f04747",
-  offline: "#747f8d"
-};
-
 function showStatusIcon(status) {
-  const color = statusColors[status] || statusColors.offline;
-  statusEl.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="${color}">ircle cx="12" cy="12" r="10"/></svg>`;
-  statusEl.style.backgroundColor = color;
+  const key = statusColors[status] ? status : "offline";
+  statusEl.style.setProperty("--status-color", statusColors[key]);
+  statusEl.dataset.status = key;
+  statusEl.title = statusLabels[key];
+}
+
+function showNotification(text) {
+  copyNotification.textContent = text;
+  copyNotification.classList.add("show");
+  clearTimeout(copyTimeout);
+  copyTimeout = setTimeout(() => {
+    copyNotification.classList.remove("show");
+  }, 1600);
+}
+
+function fallbackCopy(text) {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch (e) {
+    ok = false;
+  }
+  document.body.removeChild(area);
+  return ok;
 }
 
 copyBtn.title = "Copy username";
-copyBtn.onclick = () => {
-  if (usernameEl.textContent && usernameEl.textContent !== "Loading..." && usernameEl.textContent !== "N/A") {
-    navigator.clipboard.writeText(usernameEl.textContent).then(() => {
-      copyNotification.textContent = "✅ Copied!";
-      copyNotification.classList.add("show");
-      setTimeout(() => { copyNotification.classList.remove("show"); }, 1500);
-    });
+copyBtn.onclick = async () => {
+  const name = usernameEl.textContent;
+  if (!name || name === "Loading..." || name === "N/A") return;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(name);
+    ok = true;
+  } catch (e) {
+    ok = fallbackCopy(name);
+  }
+  if (ok) {
+    showNotification("Username copied");
+    copyBtn.classList.add("copied");
+    setTimeout(() => copyBtn.classList.remove("copied"), 1400);
   }
 };
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[ch]));
+}
 
 function parseAlbumArtUrl(rawImageUrl) {
   if (!rawImageUrl) return null;
@@ -88,20 +170,21 @@ function formatDuration(ms) {
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
 function getCurrentDuration(startTime, endTime) {
   if (!startTime || !endTime) return "";
-  const now = Date.now();
   const total = endTime - startTime;
+  if (total <= 0) return "";
+  const now = Date.now();
   const elapsed = Math.min(Math.max(0, now - startTime), total);
   const elapsedSec = Math.floor(elapsed / 1000);
   const totalSec = Math.floor(total / 1000);
   const percentage = (elapsed / total) * 100;
   return {
-    current: `${Math.floor(elapsedSec/60)}:${(elapsedSec%60).toString().padStart(2,'0')}`,
-    total: `${Math.floor(totalSec/60)}:${(totalSec%60).toString().padStart(2,'0')}`,
+    current: `${Math.floor(elapsedSec / 60)}:${(elapsedSec % 60).toString().padStart(2, "0")}`,
+    total: `${Math.floor(totalSec / 60)}:${(totalSec % 60).toString().padStart(2, "0")}`,
     progress: Math.min(100, Math.max(0, percentage))
   };
 }
@@ -113,82 +196,88 @@ function applyTextColors(main, artist, album, time) {
   appleMusicContainer.style.setProperty("--text-time", time);
 }
 
-function boostSaturation(rgb, amount) {
-  let [r, g, b] = rgb.map(v => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h, s, l = (max + min) / 2;
-  if (max === min) { h = s = 0; }
-  else {
+function applyDefaultTextColors() {
+  applyTextColors(
+    "#ffffff",
+    "rgba(255, 255, 255, 0.78)",
+    "rgba(255, 255, 255, 0.56)",
+    "rgba(255, 255, 255, 0.62)"
+  );
+}
+
+function rgbToHsl(rgb) {
+  const r = rgb[0] / 255;
+  const g = rgb[1] / 255;
+  const b = rgb[2] / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
     const d = max - min;
     s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
     switch (max) {
       case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
       case g: h = ((b - r) / d + 2) / 6; break;
-      case b: h = ((r - g) / d + 4) / 6; break;
+      default: h = ((r - g) / d + 4) / 6; break;
     }
   }
-  s = Math.min(1, s + amount);
+  return [h, s, l];
+}
+
+function hueToChannel(p, q, t) {
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return p + (q - p) * 6 * t;
+  if (t < 1 / 2) return q;
+  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+  return p;
+}
+
+function hslToRgb(h, s, l) {
+  if (s === 0) {
+    const v = Math.min(255, Math.max(0, Math.round(l * 255)));
+    return [v, v, v];
+  }
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
   const p = 2 * l - q;
-  const hue2rgb = (p, q, t) => {
-    if (t < 0) t += 1; if (t > 1) t -= 1;
-    if (t < 1/6) return p + (q - p) * 6 * t;
-    if (t < 1/2) return q;
-    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
-    return p;
-  };
+  const toByte = (value) => Math.min(255, Math.max(0, Math.round(value * 255)));
   return [
-    Math.round(hue2rgb(p, q, h + 1/3) * 255),
-    Math.round(hue2rgb(p, q, h) * 255),
-    Math.round(hue2rgb(p, q, h - 1/3) * 255)
+    toByte(hueToChannel(p, q, h + 1 / 3)),
+    toByte(hueToChannel(p, q, h)),
+    toByte(hueToChannel(p, q, h - 1 / 3))
   ];
+}
+
+function boostSaturation(rgb, amount) {
+  const [h, s, l] = rgbToHsl(rgb);
+  if (s === 0) return rgb;
+  return hslToRgb(h, Math.min(1, s + amount), l);
 }
 
 function darkenIfBright(rgb) {
-  let [r, g, b] = rgb.map(v => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h, s, l = (max + min) / 2;
-  if (max === min) { h = s = 0; }
-  else {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
-      case g: h = ((b - r) / d + 2) / 6; break;
-      case b: h = ((r - g) / d + 4) / 6; break;
-    }
-  }
+  const [h, s, l] = rgbToHsl(rgb);
   if (l <= 0.45) return rgb;
-  l = Math.max(0, l - 0.28);
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const hue2rgb = (p, q, t) => {
-    if (t < 0) t += 1; if (t > 1) t -= 1;
-    if (t < 1/6) return p + (q - p) * 6 * t;
-    if (t < 1/2) return q;
-    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
-    return p;
-  };
-  return [
-    Math.round(hue2rgb(p, q, h + 1/3) * 255),
-    Math.round(hue2rgb(p, q, h) * 255),
-    Math.round(hue2rgb(p, q, h - 1/3) * 255)
-  ];
+  return hslToRgb(h, s, Math.max(0, l - 0.28));
 }
 
 function getSaturationFromRgb(rgb) {
-  const [r, g, b] = rgb.map(v => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  return rgbToHsl(rgb)[1];
+}
+
+function getBucketSaturation(rgb) {
+  const max = Math.max(rgb[0], rgb[1], rgb[2]);
+  const min = Math.min(rgb[0], rgb[1], rgb[2]);
   if (max === 0) return 0;
-  const l = (max + min) / 2;
-  const d = max - min;
-  return l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  return (max - min) / max;
 }
 
 function extractDominantColors(imageUrl, callback) {
   const proxyUrl = "https://images.weserv.nl/?url=" + encodeURIComponent(imageUrl);
   const img = new Image();
   img.crossOrigin = "anonymous";
+
   img.onload = () => {
     try {
       const canvas = document.createElement("canvas");
@@ -200,30 +289,23 @@ function extractDominantColors(imageUrl, callback) {
 
       const buckets = {};
       for (let i = 0; i < data.length; i += 4) {
-        const r = Math.round(data[i] / 32) * 32;
-        const g = Math.round(data[i + 1] / 32) * 32;
-        const b = Math.round(data[i + 2] / 32) * 32;
+        const r = Math.min(255, Math.round(data[i] / 32) * 32);
+        const g = Math.min(255, Math.round(data[i + 1] / 32) * 32);
+        const b = Math.min(255, Math.round(data[i + 2] / 32) * 32);
         const key = `${r},${g},${b}`;
         buckets[key] = (buckets[key] || 0) + 1;
-      }
-
-      function getSaturation(r, g, b) {
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        if (max === 0) return 0;
-        return (max - min) / max;
       }
 
       const sorted = Object.entries(buckets)
         .map(([key, count]) => {
           const rgb = key.split(",").map(Number);
-          const sat = getSaturation(rgb[0], rgb[1], rgb[2]);
+          const sat = getBucketSaturation(rgb);
           const score = count * (1 + sat * 4);
           return { rgb, count, score };
         })
         .sort((a, b) => b.score - a.score)
         .slice(0, 10)
-        .map(e => e.rgb);
+        .map((entry) => entry.rgb);
 
       const filtered = sorted.filter(([r, g, b]) => r + g + b <= 600);
       const pool = filtered.length >= 2 ? filtered : sorted;
@@ -231,131 +313,93 @@ function extractDominantColors(imageUrl, callback) {
       const color1 = pool[0];
       let color2 = pool[1] || pool[0];
       for (const c of pool) {
-        const dist = Math.abs(c[0]-color1[0]) + Math.abs(c[1]-color1[1]) + Math.abs(c[2]-color1[2]);
-        if (dist > 60) { color2 = c; break; }
+        const dist = Math.abs(c[0] - color1[0]) + Math.abs(c[1] - color1[1]) + Math.abs(c[2] - color1[2]);
+        if (dist > 60) {
+          color2 = c;
+          break;
+        }
       }
 
-      const boosted1 = boostSaturation(color1, 0.05);
-      const boosted2 = boostSaturation(color2, 0.05);
-      const final1 = darkenIfBright(boosted1);
-      const final2 = darkenIfBright(boosted2);
+      const final1 = darkenIfBright(boostSaturation(color1, 0.05));
+      const final2 = darkenIfBright(boostSaturation(color2, 0.05));
 
-      callback(
-        `rgba(${final1[0]}, ${final1[1]}, ${final1[2]}, 0.54)`,
-        `rgba(${final2[0]}, ${final2[1]}, ${final2[2]}, 0.54)`,
-        final1, final2
-      );
+      callback(final1, final2);
     } catch (e) {
       console.warn("Color extraction failed:", e);
-      callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
+      callback(neutralColors[0], neutralColors[1]);
     }
   };
-  img.onerror = () => callback("rgba(44,47,51,0.54)", "rgba(44,47,51,0.54)", [44,47,51], [44,47,51]);
+
+  img.onerror = () => callback(neutralColors[0], neutralColors[1]);
   img.src = proxyUrl;
 }
 
-function applyMusicGradient(color1, color2, rgb1, rgb2) {
-  function getLightness(rgb) {
-    const [r, g, b] = rgb.map(v => v / 255);
-    return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
-  }
+function applyMusicGradient(rgb1, rgb2) {
+  const lightness1 = rgbToHsl(rgb1)[2];
+  const lightness2 = rgbToHsl(rgb2)[2];
 
-  let dark, light;
-  if (getLightness(rgb1) <= getLightness(rgb2)) {
-    dark = color1; light = color2;
+  let dark;
+  let light;
+  if (lightness1 <= lightness2) {
+    dark = rgb1;
+    light = rgb2;
   } else {
-    dark = color2; light = color1;
+    dark = rgb2;
+    light = rgb1;
   }
 
-  let gradient;
-  if (rgb1 && rgb2 && getSaturationFromRgb(rgb1) > 0.25 && getSaturationFromRgb(rgb2) > 0.25) {
-    gradient = `linear-gradient(to bottom right, ${dark} 0%, ${dark} 25%, ${light} 75%, ${light} 100%)`;
-  } else {
-    gradient = `linear-gradient(to bottom right, ${dark}, ${light})`;
-  }
+  const averageSaturation = (getSaturationFromRgb(rgb1) + getSaturationFromRgb(rgb2)) / 2;
 
-  [appleMusicContainer, cardEl, catContainer].forEach(el => {
-    el.style.background = gradient;
-    el.style.borderColor = "transparent";
-  });
+  rootEl.style.setProperty("--c1", `rgb(${dark[0]}, ${dark[1]}, ${dark[2]})`);
+  rootEl.style.setProperty("--c2", `rgb(${light[0]}, ${light[1]}, ${light[2]})`);
+  rootEl.style.setProperty("--flow-opacity", averageSaturation > 0.25 ? "0.72" : "0.5");
+  document.body.classList.add("has-music");
 }
 
 function resetMusicGradient() {
-  [appleMusicContainer, cardEl, catContainer].forEach(el => {
-    el.style.background = "rgba(44, 47, 51, 0.54)";
-    el.style.borderColor = "rgba(160, 160, 180, 0.20)";
-  });
-  applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
+  document.body.classList.remove("has-music");
+  rootEl.style.removeProperty("--c1");
+  rootEl.style.removeProperty("--c2");
+  rootEl.style.removeProperty("--flow-opacity");
+  applyDefaultTextColors();
 }
 
-let musicActivityData = null;
-let presenceData = null;
+function syncFlow() {
+  const width = mainEl.offsetWidth;
+  const height = mainEl.offsetHeight;
+  flowBoxes.forEach((el) => {
+    el.style.setProperty("--bw", width + "px");
+    el.style.setProperty("--bh", height + "px");
+    el.style.setProperty("--bx", -el.offsetLeft + "px");
+    el.style.setProperty("--by", -el.offsetTop + "px");
+  });
+}
 
-const ws = new WebSocket("wss://api.lanyard.rest/socket");
+function showIdleMusic(text) {
+  appleMusicInfo.textContent = text;
+  appleMusicInfo.className = "music-idle";
+  renderedTrackKey = null;
+  lastProcessedCover = null;
+  musicActivityData = null;
+  resetMusicGradient();
+}
 
-ws.onopen = () => {
-  ws.send(JSON.stringify({ op: 2, d: { subscribe_to_ids: [DISCORD_ID] } }));
-  setInterval(() => {
-    if (ws.readyState === 1) ws.send(JSON.stringify({ op: 3 }));
-  }, 30000);
-  setInterval(() => {
-    if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
-  }, 500);
-};
-
-ws.onmessage = (event) => {
-  const data = JSON.parse(event.data);
-  if (!data.t || !data.d) return;
-
-  let presence;
-  if (data.t === "INIT_STATE") presence = data.d[DISCORD_ID];
-  else if (data.t === "PRESENCE_UPDATE") presence = data.d;
-  else return;
-
-  presenceData = presence;
-
-  if (!presence?.discord_user) {
-    usernameEl.textContent = "N/A";
-    avatarEl.src = "https://via.placeholder.com/100?text=?";
-    statusEl.innerHTML = "";
-    activityEl.textContent = "No activity";
-    appleMusicInfo.innerHTML = "Not listening to music right now";
-    resetMusicGradient();
-    lastProcessedCover = null;
-    musicActivityData = null;
-    return;
-  }
-
-  const user = presence.discord_user;
-  usernameEl.textContent = user.username;
-  const avatarUrl = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png`;
-  avatarEl.src = avatarUrl;
-  faviconEl.href = avatarUrl;
-
-  const status = presence.discord_status || "offline";
-  showStatusIcon(status);
-
-  const firstActivity = (presence.activities || []).find(a => a.name && a.name !== "Custom Status");
-  activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
-
-  const musicActivity = (presence.activities || []).find(act =>
-    act && ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"].includes(act.name)
-  );
-
-  if (musicActivity) {
-    musicActivityData = musicActivity;
-    updateMusicDisplay(musicActivity, presence);
-  } else {
-    appleMusicInfo.innerHTML = "Not listening to music right now";
-    appleMusicInfo.className = "";
-    resetMusicGradient();
-    lastProcessedCover = null;
-    musicActivityData = null;
-  }
-};
+function updateProgress(durationInfo) {
+  if (!durationInfo) return;
+  const timeEl = appleMusicInfo.querySelector(".track-time");
+  const totalEl = appleMusicInfo.querySelector(".track-time-right");
+  const fillEl = appleMusicInfo.querySelector(".progress-fill");
+  if (timeEl) timeEl.textContent = durationInfo.current;
+  if (totalEl) totalEl.textContent = durationInfo.total;
+  if (fillEl) fillEl.style.width = durationInfo.progress + "%";
+}
 
 function updateMusicDisplay(musicActivity, presence) {
-  let cover = null, title = null, artist = null, album = null, durationInfo = null;
+  let cover = null;
+  let title = null;
+  let artist = null;
+  let album = null;
+  let durationInfo = null;
 
   if (presence.listening_to_spotify && presence.spotify) {
     cover = presence.spotify.album_art_url;
@@ -370,56 +414,154 @@ function updateMusicDisplay(musicActivity, presence) {
     if (musicActivity.timestamps?.start && musicActivity.timestamps?.end) {
       durationInfo = getCurrentDuration(musicActivity.timestamps.start, musicActivity.timestamps.end);
     } else if (musicActivity.timestamps?.end) {
-      durationInfo = { current: "0:00", total: formatDuration(musicActivity.timestamps.end - (musicActivity.timestamps.start || Date.now())), progress: 0 };
+      durationInfo = {
+        current: "0:00",
+        total: formatDuration(musicActivity.timestamps.end - (musicActivity.timestamps.start || Date.now())),
+        progress: 0
+      };
     }
     if (musicActivity.assets?.large_image) cover = parseAlbumArtUrl(musicActivity.assets.large_image);
   }
 
-  let html = "";
+  const trackKey = [cover, title, artist, album, durationInfo ? "d" : "n"].join("|");
 
-  if (cover) {
-    html += `<img src="${cover}" alt="Album Art" style="border-radius: 6px;">`;
-    if (cover !== lastProcessedCover) {
-      lastProcessedCover = cover;
-      extractDominantColors(cover, (color1, color2, rgb1, rgb2) => {
-        applyMusicGradient(color1, color2, rgb1, rgb2);
-        applyTextColors("#ffffff", "#ffffff", "#ffffff", "#ffffff");
-      });
+  if (trackKey !== renderedTrackKey) {
+    renderedTrackKey = trackKey;
+
+    let html = "";
+
+    if (cover) {
+      html += `<img src="${escapeHtml(cover)}" alt="Album Art" draggable="false">`;
+      if (cover !== lastProcessedCover) {
+        lastProcessedCover = cover;
+        extractDominantColors(cover, (rgb1, rgb2) => {
+          if (cover !== lastProcessedCover) return;
+          applyMusicGradient(rgb1, rgb2);
+          applyDefaultTextColors();
+        });
+      }
+    } else {
+      resetMusicGradient();
+      lastProcessedCover = null;
     }
-  } else {
-    resetMusicGradient();
-    lastProcessedCover = null;
-  }
 
-  if (title || artist || album || durationInfo) {
-    html += `<div class="track-info">`;
-    if (title) html += `<p class="track-name">${title}</p>`;
-    if (artist) html += `<p class="track-artist">${artist}</p>`;
-    if (album) html += `<p class="track-album">${album}</p>`;
-    if (durationInfo) {
-      html += `<div class="track-duration-bar">`;
-      html += `<span class="track-time">${durationInfo.current}</span>`;
-      html += `<div class="progress-bar"><div class="progress-fill" style="width: ${durationInfo.progress}%"></div></div>`;
-      html += `<span class="track-time-right">${durationInfo.total}</span>`;
+    if (title || artist || album || durationInfo) {
+      html += `<div class="track-info">`;
+      if (title) html += `<p class="track-name">${escapeHtml(title)}</p>`;
+      if (artist) html += `<p class="track-artist">${escapeHtml(artist)}</p>`;
+      if (album) html += `<p class="track-album">${escapeHtml(album)}</p>`;
+      if (durationInfo) {
+        html += `<div class="track-duration-bar">`;
+        html += `<span class="track-time">${durationInfo.current}</span>`;
+        html += `<div class="progress-bar"><div class="progress-fill" style="width: ${durationInfo.progress}%"></div></div>`;
+        html += `<span class="track-time-right">${durationInfo.total}</span>`;
+        html += `</div>`;
+      }
       html += `</div>`;
     }
-    html += `</div>`;
+
+    if (html) {
+      appleMusicInfo.innerHTML = html;
+      appleMusicInfo.className = "appleMusic-track-container";
+    } else {
+      appleMusicInfo.textContent = "Listening to music";
+      appleMusicInfo.className = "music-idle";
+    }
   }
 
-  if (html) {
-    appleMusicInfo.innerHTML = html;
-    appleMusicInfo.className = "appleMusic-track-container";
+  updateProgress(durationInfo);
+}
+
+function handlePresence(event) {
+  const data = JSON.parse(event.data);
+  if (!data.t || !data.d) return;
+
+  let presence;
+  if (data.t === "INIT_STATE") presence = data.d[DISCORD_ID];
+  else if (data.t === "PRESENCE_UPDATE") presence = data.d;
+  else return;
+
+  presenceData = presence;
+
+  if (!presence?.discord_user) {
+    usernameEl.textContent = "N/A";
+    avatarEl.src = placeholderAvatar;
+    showStatusIcon("offline");
+    activityEl.textContent = "No activity";
+    showIdleMusic("Not listening to music right now");
+    return;
+  }
+
+  const user = presence.discord_user;
+  usernameEl.textContent = user.username;
+
+  const avatarUrl = user.avatar
+    ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256`
+    : defaultAvatar;
+  if (avatarEl.getAttribute("src") !== avatarUrl) avatarEl.src = avatarUrl;
+  faviconEl.href = avatarUrl;
+
+  showStatusIcon(presence.discord_status || "offline");
+
+  const firstActivity = (presence.activities || []).find((a) => a.name && a.name !== "Custom Status");
+  activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
+
+  const musicActivity = (presence.activities || []).find((act) =>
+    act && ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"].includes(act.name)
+  );
+
+  if (musicActivity) {
+    musicActivityData = musicActivity;
+    updateMusicDisplay(musicActivity, presence);
   } else {
-    appleMusicInfo.innerHTML = "Listening to music";
-    appleMusicInfo.className = "";
+    showIdleMusic("Not listening to music right now");
   }
 }
 
-ws.onerror = (error) => {
-  console.error("WebSocket Error:", error);
-  appleMusicInfo.innerHTML = "Connection error";
-};
+function connect() {
+  const socket = new WebSocket("wss://api.lanyard.rest/socket");
+  ws = socket;
 
-ws.onclose = () => {
-  console.log("WebSocket connection closed");
-};
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ op: 2, d: { subscribe_to_ids: [DISCORD_ID] } }));
+    clearInterval(heartbeat);
+    heartbeat = setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ op: 3 }));
+    }, 30000);
+  };
+
+  socket.onmessage = handlePresence;
+
+  socket.onerror = (error) => {
+    console.error("WebSocket Error:", error);
+    showIdleMusic("Connection error");
+  };
+
+  socket.onclose = () => {
+    console.log("WebSocket connection closed");
+    clearInterval(heartbeat);
+    heartbeat = null;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, 5000);
+  };
+}
+
+setInterval(() => {
+  if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
+}, 500);
+
+applyDefaultTextColors();
+showStatusIcon("offline");
+syncFlow();
+
+if ("ResizeObserver" in window) {
+  const resizeObserver = new ResizeObserver(syncFlow);
+  resizeObserver.observe(mainEl);
+  flowBoxes.forEach((el) => resizeObserver.observe(el));
+}
+
+window.addEventListener("resize", syncFlow);
+window.addEventListener("load", syncFlow);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFlow);
+
+connect();

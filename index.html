@@ -3,47 +3,88 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
 <title>Discord activity - Saskey</title>
 <link rel="stylesheet" href="style.css" />
-<link id="favicon" rel="icon" type="image/png" href="https://cdn.discordapp.com/avatars/446226718844256266/a_your_avatar_hash.png" />
+<link id="favicon" rel="icon" href="data:," />
+<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265613.jpg" />
+<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265678.jpg" />
+<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265576.png" />
+<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12155382.jpg" />
 </head>
 <body>
-<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265613.jpg">
-<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265678.jpg">
-<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265576.png">
-<link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12155382.jpg">
-<div class="copy-notification" id="copyNotification"></div>
-<svg class="arrow-btn left-arrow" id="leftArrow" viewBox="0 0 24 24" width="60" height="60">
-<polyline points="15 18 9 12 15 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
-</svg>
-<svg class="arrow-btn right-arrow" id="rightArrow" viewBox="0 0 24 24" width="60" height="60">
-<polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></polyline>
-</svg>
-<div class="scale-wrapper">
-<div class="main-container">
-<div class="left-container">
-<div class="card">
-<img id="avatar" src="https://via.placeholder.com/100?text=?" alt="Avatar" />
-<div class="user-info">
-<div class="username-row">
-<h2 id="username">Loading...</h2>
-<button id="copyBtn" title="Copy"></button>
-<span id="status-icon"></span><p>he/him</p>
+
+<div class="bg-layer visible" id="bgA"></div>
+<div class="bg-layer" id="bgB"></div>
+
+<div class="ambient" aria-hidden="true">
+  <span class="orb orb-1"></span>
+  <span class="orb orb-2"></span>
+  <span class="orb orb-3"></span>
 </div>
-<p id="activity">No activity</p>
-</div>
-</div>
-<div id="appleMusicContainer" class="appleMusic">
-<h3>Music activity:</h3>
-<div id="appleMusicInfo" class="appleMusic-track-container">Not listening to music right now</div>
-</div>
-</div>
-<div class="cat-container">
-<h3>My cat Yuno :3</h3>
-<img src="https://i.imgur.com/DWL3ZD0.jpeg" alt="My Cat Yuno" />
-</div>
-</div>
-</div>
+
+<div class="copy-notification glass" id="copyNotification" role="status" aria-live="polite"></div>
+
+<button class="arrow-btn glass left-arrow" id="leftArrow" type="button" aria-label="Vorheriger Hintergrund" style="--i:4">
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <polyline points="15 18 9 12 15 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+  </svg>
+</button>
+
+<button class="arrow-btn glass right-arrow" id="rightArrow" type="button" aria-label="Nächster Hintergrund" style="--i:4">
+  <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></polyline>
+  </svg>
+</button>
+
+<main class="main-container" id="mainContainer">
+
+  <section class="card glass flow" style="--i:0">
+    <div class="avatar-wrap">
+      <img id="avatar" alt="Avatar" draggable="false" />
+      <span id="status-icon" data-status="offline"></span>
+    </div>
+    <div class="user-info">
+      <div class="username-row">
+        <h2 id="username">Loading...</h2>
+        <button id="copyBtn" type="button" aria-label="Copy username">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2.5"></rect>
+            <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"></path>
+          </svg>
+        </button>
+      </div>
+      <span class="pronouns">he/him</span>
+      <p id="activity">No activity</p>
+    </div>
+  </section>
+
+  <section id="appleMusicContainer" class="appleMusic glass flow" style="--i:1">
+    <h3>Music activity<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></h3>
+    <div id="appleMusicInfo" class="music-idle">Not listening to music right now</div>
+  </section>
+
+  <section class="cat-container glass flow" style="--i:2">
+    <h3>My cat Yuno :3</h3>
+    <div class="cat-photo">
+      <img src="https://i.imgur.com/DWL3ZD0.jpeg" alt="My Cat Yuno" draggable="false" />
+    </div>
+  </section>
+
+  <nav class="socials glass flow" style="--i:3" aria-label="Social links">
+    <a class="social-btn" href="https://steamcommunity.com/profiles/76561198841297232/" target="_blank" rel="noopener noreferrer" title="Steam" aria-label="Steam">
+      <img src="https://cdn.simpleicons.org/steam/ffffff" alt="" width="19" height="19" />
+    </a>
+    <a class="social-btn" href="https://music.apple.com/profile/luisxyz" target="_blank" rel="noopener noreferrer" title="Apple Music" aria-label="Apple Music">
+      <img src="https://cdn.simpleicons.org/applemusic/ffffff" alt="" width="19" height="19" />
+    </a>
+    <a class="social-btn" href="https://github.com/saskeyy" target="_blank" rel="noopener noreferrer" title="GitHub" aria-label="GitHub">
+      <img src="https://cdn.simpleicons.org/github/ffffff" alt="" width="19" height="19" />
+    </a>
+  </nav>
+
+</main>
+
 <script src="script.js"></script>
 </body>
 </html>

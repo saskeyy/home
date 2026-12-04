@@ -351,14 +351,15 @@ a:focus-visible {
 
 .username-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
 .username-heading {
-  margin: 0;
-  min-width: 0;
+  flex-shrink: 0;
+  margin: 0 0 0 -8px;
   font-size: 1.5rem;
   font-weight: 650;
   letter-spacing: -0.01em;
@@ -367,8 +368,7 @@ a:focus-visible {
 
 #copyBtn {
   display: block;
-  max-width: 100%;
-  margin: 0 0 0 -8px;
+  margin: 0;
   padding: 2px 8px;
   border: none;
   border-radius: 10px;
@@ -396,8 +396,6 @@ a:focus-visible {
 #username {
   display: block;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .pronouns {
@@ -737,8 +735,11 @@ body.has-music .eq {
     justify-content: center;
   }
 
-  #copyBtn {
+  .username-heading {
     margin: 0;
+  }
+
+  #copyBtn {
     text-align: center;
   }
 

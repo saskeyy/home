@@ -44,6 +44,8 @@ const statusLabels = {
 
 const neutralColors = [[58, 62, 72], [28, 30, 38]];
 
+const trustedMusicHosts = ["music.apple.com", "itunes.apple.com", "open.spotify.com"];
+
 let currentBackgroundIndex = 0;
 let activeBgLayer = 0;
 let isAnimating = false;
@@ -55,6 +57,10 @@ let copyTimeout = null;
 let ws = null;
 let heartbeat = null;
 let reconnectTimer = null;
+let currentLinkKey = null;
+
+const trackLinkCache = new Map();
+const pendingLookups = new Set();
 
 avatarEl.src = placeholderAvatar;
 bgLayers[0].style.backgroundImage = `url("${backgrounds[0]}")`;
@@ -187,6 +193,109 @@ function getCurrentDuration(startTime, endTime) {
     total: `${Math.floor(totalSec / 60)}:${(totalSec % 60).toString().padStart(2, "0")}`,
     progress: Math.min(100, Math.max(0, percentage))
   };
+}
+
+function normalizeText(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+function isMusicLink(url) {
+  if (!url || typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    return trustedMusicHosts.includes(parsed.hostname);
+  } catch (e) {
+    return false;
+  }
+}
+
+function getDirectTrackLink(musicActivity, presence) {
+  if (presence.listening_to_spotify && presence.spotify && presence.spotify.track_id) {
+    return `https://open.spotify.com/track/${encodeURIComponent(presence.spotify.track_id)}`;
+  }
+  const candidates = [
+    musicActivity.details_url,
+    musicActivity.assets?.large_url,
+    musicActivity.state_url
+  ];
+  for (const candidate of candidates) {
+    if (isMusicLink(candidate)) return candidate;
+  }
+  return null;
+}
+
+function buildSearchLink(title, artist) {
+  const term = [title, artist].filter(Boolean).join(" ");
+  if (!term) return null;
+  return "https://music.apple.com/search?term=" + encodeURIComponent(term);
+}
+
+function getLinkLabel(url) {
+  try {
+    if (new URL(url).hostname === "open.spotify.com") return "Open in Spotify";
+  } catch (e) {
+    return "Open in Apple Music";
+  }
+  return "Open in Apple Music";
+}
+
+async function lookupAppleMusicLink(title, artist, album) {
+  const term = [artist, title].filter(Boolean).join(" ");
+  if (!term) return null;
+
+  const response = await fetch(
+    "https://itunes.apple.com/search?media=music&entity=song&limit=10&term=" + encodeURIComponent(term)
+  );
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  const results = Array.isArray(data.results) ? data.results : [];
+
+  const normTitle = normalizeText(title);
+  const normAlbum = normalizeText(album);
+  const normArtist = normalizeText(artist);
+
+  let best = null;
+  let bestScore = 0;
+
+  for (const result of results) {
+    if (!result.trackViewUrl || !isMusicLink(result.trackViewUrl)) continue;
+    if (normalizeText(result.trackName) !== normTitle) continue;
+
+    let score = 1;
+    if (normAlbum && normalizeText(result.collectionName) === normAlbum) score += 2;
+
+    const resultArtist = normalizeText(result.artistName);
+    if (normArtist && resultArtist && (normArtist.includes(resultArtist) || resultArtist.includes(normArtist))) {
+      score += 1;
+    }
+
+    if (score > bestScore) {
+      best = result;
+      bestScore = score;
+    }
+  }
+
+  return best ? best.trackViewUrl : null;
+}
+
+function startLinkLookup(linkKey, title, artist, album, searchLink) {
+  pendingLookups.add(linkKey);
+
+  lookupAppleMusicLink(title, artist, album)
+    .then((link) => link || searchLink)
+    .catch(() => searchLink)
+    .then((link) => {
+      trackLinkCache.set(linkKey, link);
+      pendingLookups.delete(linkKey);
+      if (currentLinkKey !== linkKey) return;
+      const linkEl = appleMusicInfo.querySelector(".cover-link");
+      if (linkEl) linkEl.href = link;
+    });
 }
 
 function applyTextColors(main, artist, album, time) {
@@ -380,6 +489,7 @@ function showIdleMusic(text) {
   appleMusicInfo.className = "music-idle";
   renderedTrackKey = null;
   lastProcessedCover = null;
+  currentLinkKey = null;
   musicActivityData = null;
   resetMusicGradient();
 }
@@ -428,10 +538,22 @@ function updateMusicDisplay(musicActivity, presence) {
   if (trackKey !== renderedTrackKey) {
     renderedTrackKey = trackKey;
 
+    const linkKey = [title, artist, album].join("|");
+    const directLink = getDirectTrackLink(musicActivity, presence);
+    const searchLink = buildSearchLink(title, artist);
+    const trackLink = directLink || trackLinkCache.get(linkKey) || searchLink;
+    currentLinkKey = linkKey;
+
     let html = "";
 
     if (cover) {
-      html += `<img src="${escapeHtml(cover)}" alt="Album Art" draggable="false">`;
+      const coverHtml = `<img src="${escapeHtml(cover)}" alt="Album Art" draggable="false">`;
+      if (trackLink) {
+        const label = escapeHtml(getLinkLabel(trackLink));
+        html += `<a class="cover-link" href="${escapeHtml(trackLink)}" target="_blank" rel="noopener noreferrer" title="${label}" aria-label="${label}">${coverHtml}</a>`;
+      } else {
+        html += coverHtml;
+      }
       if (cover !== lastProcessedCover) {
         lastProcessedCover = cover;
         extractDominantColors(cover, (rgb1, rgb2) => {
@@ -466,6 +588,10 @@ function updateMusicDisplay(musicActivity, presence) {
     } else {
       appleMusicInfo.textContent = "Listening to music";
       appleMusicInfo.className = "music-idle";
+    }
+
+    if (!directLink && searchLink && title && !trackLinkCache.has(linkKey) && !pendingLookups.has(linkKey)) {
+      startLinkLookup(linkKey, title, artist, album, searchLink);
     }
   }
 

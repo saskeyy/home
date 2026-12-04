@@ -356,68 +356,74 @@ a:focus-visible {
   min-width: 0;
 }
 
-#username {
+.username-heading {
   margin: 0;
   min-width: 0;
   font-size: 1.5rem;
   font-weight: 650;
   letter-spacing: -0.01em;
   line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 #copyBtn {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  margin: 0;
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0 -8px;
+  padding: 2px 8px;
   border: none;
-  border-radius: 50%;
+  border-radius: 10px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
   cursor: pointer;
   transition: background 0.25s ease, color 0.25s ease, transform 0.35s var(--ease-out);
 }
 
 #copyBtn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  transform: scale(1.08);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 #copyBtn:active {
-  transform: scale(0.92);
+  transform: scale(0.97);
 }
 
 #copyBtn.copied {
   color: #43b581;
 }
 
+#username {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pronouns {
-  display: inline-block;
-  margin-top: 6px;
+  flex-shrink: 0;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   color: var(--text-soft);
   background: rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 #activity {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   font-size: 0.85rem;
+  line-height: 1.35;
   color: var(--text-soft);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .appleMusic h3 {
@@ -731,8 +737,9 @@ body.has-music .eq {
     justify-content: center;
   }
 
-  #activity {
-    white-space: normal;
+  #copyBtn {
+    margin: 0;
+    text-align: center;
   }
 
   .appleMusic-track-container {

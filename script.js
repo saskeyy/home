@@ -672,6 +672,26 @@ function connect() {
   };
 }
 
+setInterval(() => {
+  if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
+}, 500);
+
+applyDefaultTextColors();
+showStatusIcon("offline");
+syncFlow();
+
+if ("ResizeObserver" in window) {
+  const resizeObserver = new ResizeObserver(syncFlow);
+  resizeObserver.observe(mainEl);
+  flowBoxes.forEach((el) => resizeObserver.observe(el));
+}
+
+window.addEventListener("resize", syncFlow);
+window.addEventListener("load", syncFlow);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFlow);
+
+connect();
+
 const nameAnim = usernameEl.getAnimations().find((a) => a.animationName === "nameFlow");
 if (nameAnim) {
   const baseRate = 1;
@@ -698,24 +718,3 @@ if (nameAnim) {
   copyBtn.addEventListener("focus", () => setRate(hoverRate));
   copyBtn.addEventListener("blur", () => setRate(baseRate));
 }
-
-setInterval(() => {
-  if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
-}, 500);
-
-applyDefaultTextColors();
-showStatusIcon("offline");
-syncFlow();
-
-if ("ResizeObserver" in window) {
-  const resizeObserver = new ResizeObserver(syncFlow);
-  resizeObserver.observe(mainEl);
-  flowBoxes.forEach((el) => resizeObserver.observe(el));
-}
-
-window.addEventListener("resize", syncFlow);
-window.addEventListener("load", syncFlow);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFlow);
-
-connect();
-

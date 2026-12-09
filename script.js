@@ -672,6 +672,33 @@ function connect() {
   };
 }
 
+const nameAnim = usernameEl.getAnimations().find((a) => a.animationName === "nameFlow");
+if (nameAnim) {
+  const baseRate = 1;
+  const hoverRate = 1.6;
+  let targetRate = baseRate;
+
+  function easeRate() {
+    const diff = targetRate - nameAnim.playbackRate;
+    if (Math.abs(diff) < 0.005) {
+      nameAnim.playbackRate = targetRate;
+      return;
+    }
+    nameAnim.playbackRate += diff * 0.08;
+    requestAnimationFrame(easeRate);
+  }
+
+  function setRate(rate) {
+    targetRate = rate;
+    requestAnimationFrame(easeRate);
+  }
+
+  copyBtn.addEventListener("mouseenter", () => setRate(hoverRate));
+  copyBtn.addEventListener("mouseleave", () => setRate(baseRate));
+  copyBtn.addEventListener("focus", () => setRate(hoverRate));
+  copyBtn.addEventListener("blur", () => setRate(baseRate));
+}
+
 setInterval(() => {
   if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
 }, 500);
@@ -691,3 +718,4 @@ window.addEventListener("load", syncFlow);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFlow);
 
 connect();
+

@@ -10,6 +10,36 @@
   initial-value: #8e3fb8;
 }
 
+@property --g1 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5f5f7;
+}
+
+@property --g2 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5f5f7;
+}
+
+@property --g3 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5f5f7;
+}
+
+@property --g4 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5f5f7;
+}
+
+@property --g5 {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f5f5f7;
+}
+
 :root {
   --c1: #3b4cca;
   --c2: #8e3fb8;
@@ -178,6 +208,11 @@ body.has-music .orb-3 {
     opacity: 1;
     scale: 1;
   }
+}
+
+@keyframes nameFlow {
+  from { background-position: 0% 0; }
+  to { background-position: 200% 0; }
 }
 
 .glass {
@@ -396,6 +431,31 @@ a:focus-visible {
 #username {
   display: block;
   white-space: nowrap;
+  background-image: linear-gradient(90deg, var(--g1), var(--g2), var(--g3), var(--g4), var(--g5), var(--g1));
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: nameFlow 6s linear infinite;
+  transition: --g1 0.8s ease, --g2 0.8s ease, --g3 0.8s ease, --g4 0.8s ease, --g5 0.8s ease;
+}
+
+#copyBtn:hover #username {
+  --g1: #7ee7d8;
+  --g2: #7ccbff;
+  --g3: #7f8cff;
+  --g4: #b56dff;
+  --g5: #f38ad8;
+}
+
+#copyBtn.copied #username {
+  --g1: #43b581;
+  --g2: #43b581;
+  --g3: #43b581;
+  --g4: #43b581;
+  --g5: #43b581;
 }
 
 .pronouns {

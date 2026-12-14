@@ -729,6 +729,24 @@ if (nameAnim) {
   copyBtn.addEventListener("blur", () => setRate(baseRate));
 }
 
+/* ---------- Pfeil-Buttons bei Inaktivität ausblenden ---------- */
+const ARROW_IDLE_MS = 2500; /* Wartezeit ohne Bewegung, bis die Pfeile verblassen */
+let arrowIdleTimer = null;
+
+function wakeArrows() {
+  document.body.classList.remove("arrows-idle");
+  clearTimeout(arrowIdleTimer);
+  arrowIdleTimer = setTimeout(() => {
+    document.body.classList.add("arrows-idle");
+  }, ARROW_IDLE_MS);
+}
+
+["mousemove", "pointerdown", "keydown", "touchstart", "wheel"].forEach((eventName) => {
+  window.addEventListener(eventName, wakeArrows, { passive: true });
+});
+
+wakeArrows();
+
 /* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
 const LIGHTBOX_OPEN_MS = 650;
 const LIGHTBOX_CLOSE_MS = 550;

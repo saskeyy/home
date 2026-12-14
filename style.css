@@ -993,4 +993,11 @@ body.has-music .eq {
   .arrow-btn {
     display: none;
   }
+   
+   .copy-notification {
+    zoom: 1;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+    white-space: nowrap;
+  }
 }

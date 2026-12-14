@@ -3,7 +3,7 @@
    ============================================ */
 :root {
   --scale: 1.3;              /* Größe der Seite: 1 = Original, 1.3 = +30% */
-  --glass-tint: 0.15;        /* Deckkraft der Container/Buttons: 0 = komplett durchsichtig, 0.42 = alter Wert */
+  --glass-tint: 0.05;        /* Deckkraft der Container/Buttons: 0 = komplett durchsichtig, 0.42 = alter Wert */
   --glass-blur: 22px;        /* Unschärfe hinter dem Glas */
   --flow-strength: 0.7;      /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
   --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn ein Bild offen ist */

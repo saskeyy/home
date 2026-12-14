@@ -7,6 +7,7 @@
   --glass-blur: 10px;        /* Unschärfe hinter dem Glas (weniger = man sieht schärfer durch) */
   --glass-shine: 0.5;        /* Stärke des weißen Glanzes im Glas: 0 = keiner, 1 = wie vorher */
   --flow-strength: 0.45;     /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
+  --arrow-idle-opacity: 0.3; /* Sichtbarkeit der Pfeile bei Inaktivität: 0 = weg, 1 = nie ausblenden */
   --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn ein Bild offen ist */
   --lightbox-radius: 28px;   /* Rundung des geöffneten Bilds (50% = Kreis) */
 }
@@ -346,12 +347,13 @@ a:focus-visible {
 
 .socials {
   grid-area: social;
+  justify-self: center;
+  width: fit-content;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   padding: 12px 16px;
-  border-radius: 999px;
 }
 
 .avatar-wrap {
@@ -805,7 +807,13 @@ body.has-music .eq {
   color: var(--text);
   font: inherit;
   cursor: pointer;
-  transition: transform 0.35s var(--ease-out), color 0.3s ease;
+  animation-fill-mode: backwards;
+  transition: transform 0.35s var(--ease-out), color 0.3s ease, opacity 0.7s ease;
+}
+
+.arrow-btn svg {
+  display: block;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
 }
 
 .arrow-btn:hover {
@@ -815,6 +823,15 @@ body.has-music .eq {
 
 .arrow-btn:active {
   transform: scale(0.94);
+}
+
+body.arrows-idle .arrow-btn {
+  opacity: var(--arrow-idle-opacity);
+}
+
+body.arrows-idle .arrow-btn:hover,
+body.arrows-idle .arrow-btn:focus-visible {
+  opacity: 1;
 }
 
 .left-arrow {
@@ -993,8 +1010,8 @@ body.has-music .eq {
   .arrow-btn {
     display: none;
   }
-   
-   .copy-notification {
+
+  .copy-notification {
     zoom: 1;
     max-width: calc(100vw - 32px);
     text-align: center;

@@ -2,7 +2,12 @@
    EINSTELLUNGEN: hier kannst du selbst anpassen
    ============================================ */
 :root {
-  --scale: 1.3; /* 1 = Originalgröße, 1.3 = +30%, 1.5 = +50% */
+  --scale: 1.3;              /* Größe der Seite: 1 = Original, 1.3 = +30% */
+  --glass-tint: 0.18;        /* Deckkraft der Container/Buttons: 0 = komplett durchsichtig, 0.42 = alter Wert */
+  --glass-blur: 22px;        /* Unschärfe hinter dem Glas */
+  --flow-strength: 0.7;      /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
+  --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn das Profilbild offen ist */
+  --lightbox-radius: 28px;   /* Rundung des geöffneten Profilbilds (50% = Kreis) */
 }
 
 @property --c1 {
@@ -229,9 +234,9 @@ body.has-music .orb-3 {
   background:
     radial-gradient(130% 90% at 0% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
     linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)),
-    rgba(24, 26, 34, 0.42);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
+    rgba(24, 26, 34, var(--glass-tint));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
   box-shadow:
     0 22px 50px -14px rgba(0, 0, 0, 0.55),
     0 2px 6px rgba(0, 0, 0, 0.25),
@@ -274,7 +279,7 @@ body.has-music .orb-3 {
 }
 
 body.has-music .flow::after {
-  opacity: var(--flow-opacity);
+  opacity: calc(var(--flow-opacity) * var(--flow-strength));
 }
 
 .flow:hover {
@@ -355,6 +360,18 @@ a:focus-visible {
   flex-shrink: 0;
 }
 
+.avatar-btn {
+  display: block;
+  width: 84px;
+  height: 84px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: zoom-in;
+}
+
 #avatar {
   display: block;
   width: 84px;
@@ -375,6 +392,7 @@ a:focus-visible {
   background: var(--status-color, #747f8d);
   box-shadow: 0 0 0 4px rgba(22, 24, 31, 0.95), 0 0 16px var(--status-color, #747f8d);
   transition: background 0.4s ease, box-shadow 0.4s ease;
+  pointer-events: none;
 }
 
 #status-icon[data-status="online"]::after {
@@ -707,14 +725,22 @@ body.has-music .eq {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition: transform 0.35s var(--ease-out), background 0.3s ease;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02));
+  box-shadow:
+    0 6px 14px -4px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -6px 12px rgba(255, 255, 255, 0.04);
+  transition: transform 0.35s var(--ease-out), background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .social-btn:hover {
   transform: translateY(-3px) scale(1.08);
-  background: rgba(255, 255, 255, 0.18);
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
 }
 
 .social-btn:active {
@@ -787,6 +813,91 @@ body.has-music .eq {
 
 .right-arrow {
   right: 24px;
+}
+
+/* ---------- Profilbild-Lightbox ---------- */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lightbox.is-active {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 7, 10, 0);
+  -webkit-backdrop-filter: blur(0px);
+  backdrop-filter: blur(0px);
+  transition: background 0.55s ease, backdrop-filter 0.55s ease, -webkit-backdrop-filter 0.55s ease;
+  cursor: zoom-out;
+}
+
+.lightbox.is-open .lightbox-backdrop {
+  background: rgba(6, 7, 10, 0.45);
+  -webkit-backdrop-filter: blur(var(--lightbox-blur));
+  backdrop-filter: blur(var(--lightbox-blur));
+}
+
+.lightbox-img {
+  position: fixed;
+  display: block;
+  object-fit: cover;
+  border-radius: var(--lightbox-radius);
+  background: #2a2c33;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  color: var(--text);
+  cursor: pointer;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)),
+    rgba(24, 26, 34, var(--glass-tint));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow:
+    0 10px 24px -8px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.4s ease, transform 0.5s var(--ease-out), color 0.3s ease;
+}
+
+.lightbox.is-open .lightbox-close {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.lightbox.is-open .lightbox-close:hover {
+  transform: scale(1.1);
+  color: #ffffff;
+}
+
+.lightbox.is-open .lightbox-close:active {
+  transform: scale(0.94);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

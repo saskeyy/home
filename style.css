@@ -957,6 +957,7 @@ body.has-music .eq {
   }
 
   #copyBtn {
+    display: inline-block;
     text-align: center;
   }
 

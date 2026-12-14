@@ -1,6 +1,11 @@
 const DISCORD_ID = "446226718844256266";
 
+/* Größe des Profilbilds in Pixeln (Originalgröße in der Lightbox).
+   Erlaubt sind Zweierpotenzen: 128, 256, 512, 1024, 2048, 4096 */
+const AVATAR_SIZE = 256;
+
 const avatarEl = document.getElementById("avatar");
+const avatarBtn = document.getElementById("avatarBtn");
 const usernameEl = document.getElementById("username");
 const statusEl = document.getElementById("status-icon");
 const activityEl = document.getElementById("activity");
@@ -15,6 +20,9 @@ const mainEl = document.getElementById("mainContainer");
 const flowBoxes = document.querySelectorAll(".flow");
 const bgLayers = [document.getElementById("bgA"), document.getElementById("bgB")];
 const rootEl = document.documentElement;
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightboxImg");
+const lightboxClose = document.getElementById("lightboxClose");
 
 const placeholderAvatar = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2b2d33"/><text x="50" y="63" font-size="42" text-anchor="middle" fill="#8a8f98" font-family="sans-serif">?</text></svg>'
@@ -622,7 +630,7 @@ function handlePresence(event) {
   usernameEl.textContent = user.username;
 
   const avatarUrl = user.avatar
-    ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=256`
+    ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=${AVATAR_SIZE}`
     : defaultAvatar;
   if (avatarEl.getAttribute("src") !== avatarUrl) avatarEl.src = avatarUrl;
   faviconEl.href = avatarUrl;
@@ -718,3 +726,127 @@ if (nameAnim) {
   copyBtn.addEventListener("focus", () => setRate(hoverRate));
   copyBtn.addEventListener("blur", () => setRate(baseRate));
 }
+
+/* ---------- Profilbild-Lightbox ---------- */
+const LIGHTBOX_OPEN_MS = 650;
+const LIGHTBOX_CLOSE_MS = 550;
+const LIGHTBOX_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+let lightboxState = "closed";
+let lightboxAnim = null;
+
+function getRect(el) {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+}
+
+function applyRect(el, rect) {
+  el.style.left = rect.left + "px";
+  el.style.top = rect.top + "px";
+  el.style.width = rect.width + "px";
+  el.style.height = rect.height + "px";
+}
+
+function getLightboxTarget() {
+  const nw = avatarEl.naturalWidth || AVATAR_SIZE;
+  const nh = avatarEl.naturalHeight || AVATAR_SIZE;
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const fit = Math.min(1, (vw * 0.9) / nw, (vh * 0.9) / nh);
+  const width = Math.round(nw * fit);
+  const height = Math.round(nh * fit);
+  return {
+    left: Math.round((vw - width) / 2),
+    top: Math.round((vh - height) / 2),
+    width,
+    height
+  };
+}
+
+function animateLightboxImg(from, radiusFrom, to, radiusTo, duration, keepEnd) {
+  if (lightboxAnim) lightboxAnim.cancel();
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const toFrame = (rect, radius) => ({
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    height: rect.height + "px",
+    borderRadius: radius
+  });
+  const anim = lightboxImg.animate(
+    [toFrame(from, radiusFrom), toFrame(to, radiusTo)],
+    {
+      duration: reduced ? 1 : duration,
+      easing: LIGHTBOX_EASING,
+      fill: keepEnd ? "forwards" : "none"
+    }
+  );
+  lightboxAnim = anim;
+  return anim.finished.catch(() => {});
+}
+
+function openLightbox() {
+  if (lightboxState !== "closed") return;
+  lightboxState = "opening";
+
+  const from = getRect(avatarEl);
+  const to = getLightboxTarget();
+  const finalRadius = getComputedStyle(rootEl).getPropertyValue("--lightbox-radius").trim() || "28px";
+
+  lightboxImg.src = avatarEl.currentSrc || avatarEl.src;
+  applyRect(lightboxImg, to);
+
+  lightbox.classList.add("is-active");
+  lightbox.setAttribute("aria-hidden", "false");
+  avatarEl.style.visibility = "hidden";
+
+  void lightbox.offsetWidth;
+  lightbox.classList.add("is-open");
+
+  animateLightboxImg(from, "50%", to, finalRadius, LIGHTBOX_OPEN_MS, false).then(() => {
+    if (lightboxState === "opening") lightboxState = "open";
+  });
+
+  lightboxClose.focus({ preventScroll: true });
+}
+
+function closeLightbox() {
+  if (lightboxState === "closed" || lightboxState === "closing") return;
+  lightboxState = "closing";
+
+  const from = getRect(lightboxImg);
+  const radiusFrom = getComputedStyle(lightboxImg).borderRadius;
+  const to = getRect(avatarEl);
+
+  if (lightboxAnim) lightboxAnim.cancel();
+  applyRect(lightboxImg, from);
+
+  lightbox.classList.remove("is-open");
+
+  animateLightboxImg(from, radiusFrom, to, "50%", LIGHTBOX_CLOSE_MS, true).then(() => {
+    lightbox.classList.remove("is-active");
+    lightbox.setAttribute("aria-hidden", "true");
+    avatarEl.style.visibility = "";
+    if (lightboxAnim) {
+      lightboxAnim.cancel();
+      lightboxAnim = null;
+    }
+    if (document.activeElement === lightboxClose) avatarBtn.focus({ preventScroll: true });
+    lightboxState = "closed";
+  });
+}
+
+avatarBtn.addEventListener("click", openLightbox);
+
+lightbox.addEventListener("click", (e) => {
+  if (e.target === lightboxImg) return;
+  closeLightbox();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeLightbox();
+});
+
+window.addEventListener("resize", () => {
+  if (lightboxState === "open") applyRect(lightboxImg, getLightboxTarget());
+});

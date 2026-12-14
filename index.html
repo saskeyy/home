@@ -41,7 +41,9 @@
 
   <section class="card glass flow" style="--i:0">
     <div class="avatar-wrap">
-      <img id="avatar" alt="Avatar" draggable="false" />
+      <button class="avatar-btn" id="avatarBtn" type="button" aria-label="Profilbild vergrößern">
+        <img id="avatar" alt="Avatar" draggable="false" />
+      </button>
       <span id="status-icon" data-status="offline"></span>
     </div>
     <div class="user-info">
@@ -85,6 +87,16 @@
   </nav>
 
 </main>
+
+<div class="lightbox" id="lightbox" aria-hidden="true">
+  <div class="lightbox-backdrop"></div>
+  <img class="lightbox-img" id="lightboxImg" alt="Profilbild" draggable="false" />
+  <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Schließen">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+    </svg>
+  </button>
+</div>
 
 <script src="script.js"></script>
 </body>

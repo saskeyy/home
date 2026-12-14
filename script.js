@@ -6,6 +6,8 @@ const AVATAR_SIZE = 256;
 
 const avatarEl = document.getElementById("avatar");
 const avatarBtn = document.getElementById("avatarBtn");
+const catImg = document.getElementById("catImg");
+const catBtn = document.getElementById("catBtn");
 const usernameEl = document.getElementById("username");
 const statusEl = document.getElementById("status-icon");
 const activityEl = document.getElementById("activity");
@@ -727,13 +729,18 @@ if (nameAnim) {
   copyBtn.addEventListener("blur", () => setRate(baseRate));
 }
 
-/* ---------- Profilbild-Lightbox ---------- */
+/* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
 const LIGHTBOX_OPEN_MS = 650;
 const LIGHTBOX_CLOSE_MS = 550;
 const LIGHTBOX_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 let lightboxState = "closed";
 let lightboxAnim = null;
+let lightboxSource = null;
+
+function getPageScale() {
+  return parseFloat(getComputedStyle(rootEl).getPropertyValue("--scale")) || 1;
+}
 
 function getRect(el) {
   const r = el.getBoundingClientRect();
@@ -747,9 +754,15 @@ function applyRect(el, rect) {
   el.style.height = rect.height + "px";
 }
 
-function getLightboxTarget() {
-  const nw = avatarEl.naturalWidth || AVATAR_SIZE;
-  const nh = avatarEl.naturalHeight || AVATAR_SIZE;
+function getOriginRadius(el) {
+  const radius = getComputedStyle(el).borderTopLeftRadius;
+  if (radius.endsWith("px")) return parseFloat(radius) * getPageScale() + "px";
+  return radius;
+}
+
+function getLightboxTarget(img) {
+  const nw = img.naturalWidth || AVATAR_SIZE;
+  const nh = img.naturalHeight || AVATAR_SIZE;
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
   const fit = Math.min(1, (vw * 0.9) / nw, (vh * 0.9) / nh);
@@ -785,25 +798,30 @@ function animateLightboxImg(from, radiusFrom, to, radiusTo, duration, keepEnd) {
   return anim.finished.catch(() => {});
 }
 
-function openLightbox() {
+/* img    = das Bild, dessen Originalgröße gezeigt wird
+   origin = das Element, aus dem es aufgeht und in das es wieder zurückfliegt */
+function openLightbox(img, origin) {
   if (lightboxState !== "closed") return;
   lightboxState = "opening";
+  lightboxSource = { img, origin };
 
-  const from = getRect(avatarEl);
-  const to = getLightboxTarget();
+  const from = getRect(origin);
+  const radiusFrom = getOriginRadius(origin);
+  const to = getLightboxTarget(img);
   const finalRadius = getComputedStyle(rootEl).getPropertyValue("--lightbox-radius").trim() || "28px";
 
-  lightboxImg.src = avatarEl.currentSrc || avatarEl.src;
+  lightboxImg.src = img.currentSrc || img.src;
+  lightboxImg.alt = img.alt || "";
   applyRect(lightboxImg, to);
 
   lightbox.classList.add("is-active");
   lightbox.setAttribute("aria-hidden", "false");
-  avatarEl.style.visibility = "hidden";
+  origin.style.visibility = "hidden";
 
   void lightbox.offsetWidth;
   lightbox.classList.add("is-open");
 
-  animateLightboxImg(from, "50%", to, finalRadius, LIGHTBOX_OPEN_MS, false).then(() => {
+  animateLightboxImg(from, radiusFrom, to, finalRadius, LIGHTBOX_OPEN_MS, false).then(() => {
     if (lightboxState === "opening") lightboxState = "open";
   });
 
@@ -811,32 +829,36 @@ function openLightbox() {
 }
 
 function closeLightbox() {
-  if (lightboxState === "closed" || lightboxState === "closing") return;
+  if (lightboxState === "closed" || lightboxState === "closing" || !lightboxSource) return;
   lightboxState = "closing";
 
+  const { origin } = lightboxSource;
   const from = getRect(lightboxImg);
-  const radiusFrom = getComputedStyle(lightboxImg).borderRadius;
-  const to = getRect(avatarEl);
+  const radiusFrom = getComputedStyle(lightboxImg).borderTopLeftRadius;
+  const to = getRect(origin);
+  const radiusTo = getOriginRadius(origin);
 
   if (lightboxAnim) lightboxAnim.cancel();
   applyRect(lightboxImg, from);
 
   lightbox.classList.remove("is-open");
 
-  animateLightboxImg(from, radiusFrom, to, "50%", LIGHTBOX_CLOSE_MS, true).then(() => {
+  animateLightboxImg(from, radiusFrom, to, radiusTo, LIGHTBOX_CLOSE_MS, true).then(() => {
     lightbox.classList.remove("is-active");
     lightbox.setAttribute("aria-hidden", "true");
-    avatarEl.style.visibility = "";
+    origin.style.visibility = "";
     if (lightboxAnim) {
       lightboxAnim.cancel();
       lightboxAnim = null;
     }
-    if (document.activeElement === lightboxClose) avatarBtn.focus({ preventScroll: true });
+    if (document.activeElement === lightboxClose) origin.closest("button")?.focus({ preventScroll: true });
+    lightboxSource = null;
     lightboxState = "closed";
   });
 }
 
-avatarBtn.addEventListener("click", openLightbox);
+avatarBtn.addEventListener("click", () => openLightbox(avatarEl, avatarEl));
+catBtn.addEventListener("click", () => openLightbox(catImg, catBtn));
 
 lightbox.addEventListener("click", (e) => {
   if (e.target === lightboxImg) return;
@@ -848,5 +870,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("resize", () => {
-  if (lightboxState === "open") applyRect(lightboxImg, getLightboxTarget());
+  if (lightboxState === "open" && lightboxSource) {
+    applyRect(lightboxImg, getLightboxTarget(lightboxSource.img));
+  }
 });

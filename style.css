@@ -6,8 +6,8 @@
   --glass-tint: 0.18;        /* Deckkraft der Container/Buttons: 0 = komplett durchsichtig, 0.42 = alter Wert */
   --glass-blur: 22px;        /* Unschärfe hinter dem Glas */
   --flow-strength: 0.7;      /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
-  --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn das Profilbild offen ist */
-  --lightbox-radius: 28px;   /* Rundung des geöffneten Profilbilds (50% = Kreis) */
+  --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn ein Bild offen ist */
+  --lightbox-radius: 28px;   /* Rundung des geöffneten Bilds (50% = Kreis) */
 }
 
 @property --c1 {
@@ -369,7 +369,7 @@ a:focus-visible {
   border: none;
   border-radius: 50%;
   background: none;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
 #avatar {
@@ -699,9 +699,18 @@ body.has-music .eq {
 
 .cat-photo {
   position: relative;
+  display: block;
   flex: 1;
+  width: 100%;
   min-height: 150px;
+  margin: 0;
+  padding: 0;
+  border: none;
   border-radius: 20px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   overflow: hidden;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
@@ -815,7 +824,7 @@ body.has-music .eq {
   right: 24px;
 }
 
-/* ---------- Profilbild-Lightbox ---------- */
+/* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
 .lightbox {
   position: fixed;
   inset: 0;
@@ -836,7 +845,6 @@ body.has-music .eq {
   -webkit-backdrop-filter: blur(0px);
   backdrop-filter: blur(0px);
   transition: background 0.55s ease, backdrop-filter 0.55s ease, -webkit-backdrop-filter 0.55s ease;
-  cursor: zoom-out;
 }
 
 .lightbox.is-open .lightbox-backdrop {
@@ -854,36 +862,31 @@ body.has-music .eq {
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.18);
   user-select: none;
   -webkit-user-select: none;
-  cursor: default;
 }
 
 .lightbox-close {
   position: absolute;
   top: max(24px, env(safe-area-inset-top));
   right: max(24px, env(safe-area-inset-right));
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   margin: 0;
   padding: 0;
   display: grid;
   place-items: center;
   border: none;
   border-radius: 50%;
-  color: var(--text);
+  background: none;
+  color: rgba(255, 255, 255, 0.88);
   cursor: pointer;
-  background:
-    radial-gradient(120% 90% at 20% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 60%),
-    linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)),
-    rgba(24, 26, 34, var(--glass-tint));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
-  box-shadow:
-    0 10px 24px -8px rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.45));
   opacity: 0;
   transform: scale(0.8);
   transition: opacity 0.4s ease, transform 0.5s var(--ease-out), color 0.3s ease;
+}
+
+.lightbox-close svg {
+  display: block;
 }
 
 .lightbox.is-open .lightbox-close {
@@ -892,12 +895,12 @@ body.has-music .eq {
 }
 
 .lightbox.is-open .lightbox-close:hover {
-  transform: scale(1.1);
+  transform: scale(1.12);
   color: #ffffff;
 }
 
 .lightbox.is-open .lightbox-close:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

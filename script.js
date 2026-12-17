@@ -1304,3 +1304,55 @@ function closeLightbox() {
     lightbox.setAttribute("aria-hidden", "true");
     origin.style.visibility = "";
     if (lightboxAnim) {
+      lightboxAnim.cancel();
+      lightboxAnim = null;
+    }
+    if (document.activeElement === lightboxClose) origin.closest("button")?.focus({ preventScroll: true });
+    lightboxSource = null;
+    lightboxState = "closed";
+  });
+}
+
+avatarBtn.addEventListener("click", () => openLightbox(avatarEl, avatarEl));
+catBtn.addEventListener("click", () => openLightbox(catImg, catBtn));
+
+lightbox.addEventListener("click", (e) => {
+  if (e.target === lightboxImg) return;
+  closeLightbox();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeLightbox();
+});
+
+window.addEventListener("resize", () => {
+  if (lightboxState === "open" && lightboxSource) {
+    applyRect(lightboxImg, getLightboxTarget(lightboxSource.img));
+  }
+});
+
+/* ---------- Wischen auf dem Handy: Hintergrund wechseln ---------- */
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeTracking = false;
+
+document.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1 || lightboxState !== "closed") {
+    swipeTracking = false;
+    return;
+  }
+  swipeTracking = true;
+  swipeStartX = e.touches[0].clientX;
+  swipeStartY = e.touches[0].clientY;
+}, { passive: true });
+
+document.addEventListener("touchend", (e) => {
+  if (!swipeTracking) return;
+  swipeTracking = false;
+  const touch = e.changedTouches[0];
+  const dx = touch.clientX - swipeStartX;
+  const dy = touch.clientY - swipeStartY;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    setBackground(dx < 0 ? "right" : "left");
+  }
+}, { passive: true });

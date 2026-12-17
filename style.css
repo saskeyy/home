@@ -9,7 +9,7 @@
   --flow-strength: 0.45;     /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
   --edge-glow: 0.9;          /* Cursor-Glanz an den Kartenrändern: 0 = aus, 1 = maximal */
   --tilt-max: 2;             /* Kippwinkel der Cards in Grad: 0 = aus */
-  --parallax-px: 14;         /* Wallpaper-Verschiebung in Pixeln: 0 = aus */
+  --parallax-px: 1;         /* Wallpaper-Verschiebung in Pixeln: 0 = aus */
   --arrow-idle-opacity: 0.3; /* Sichtbarkeit von Pfeilen und Punkten bei Inaktivität: 0 = weg, 1 = nie ausblenden */
   --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn ein Bild offen ist */
   --lightbox-radius: 28px;   /* Rundung des geöffneten Bilds (50% = Kreis) */

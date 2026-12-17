@@ -14,7 +14,7 @@
 <link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12265576.png" />
 <link rel="preload" as="image" href="https://wallpapercave.com/wp/wp12155382.jpg" />
 </head>
-<body>
+<body class="is-loading">
 
 <div class="bg-layer visible" id="bgA"></div>
 <div class="bg-layer" id="bgB"></div>
@@ -39,6 +39,8 @@
   </svg>
 </button>
 
+<div class="bg-dots" id="bgDots" aria-hidden="true"></div>
+
 <main class="main-container" id="mainContainer">
 
   <section class="card glass flow" style="--i:0">
@@ -57,13 +59,28 @@
         </h2>
         <span class="pronouns">he/they</span>
       </div>
+      <p class="custom-status is-hidden" id="customStatus"></p>
       <p id="activity">No activity</p>
+      <div class="game-activity is-hidden" id="gameActivity">
+        <span class="game-icon" id="gameIcon" aria-hidden="true"></span>
+        <span class="game-text">
+          <span class="game-name" id="gameName"></span>
+          <span class="game-time" id="gameTime"></span>
+        </span>
+      </div>
     </div>
   </section>
 
   <section id="appleMusicContainer" class="appleMusic glass flow" style="--i:1">
     <h3>Music activity<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></h3>
-    <div id="appleMusicInfo" class="music-idle">Not listening to music right now</div>
+    <div id="appleMusicInfo" class="appleMusic-track-container is-skeleton" aria-busy="true">
+      <span class="skeleton skel-cover"></span>
+      <div class="track-info">
+        <span class="skeleton skel-line" style="width:72%"></span>
+        <span class="skeleton skel-line" style="width:50%"></span>
+        <span class="skeleton skel-line" style="width:100%; margin-top:8px"></span>
+      </div>
+    </div>
   </section>
 
   <section class="cat-container glass flow" style="--i:2">

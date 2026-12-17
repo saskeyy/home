@@ -7,7 +7,10 @@
   --glass-blur: 10px;        /* Unschärfe hinter dem Glas (weniger = man sieht schärfer durch) */
   --glass-shine: 0.5;        /* Stärke des weißen Glanzes im Glas: 0 = keiner, 1 = wie vorher */
   --flow-strength: 0.45;     /* Stärke der Cover-Farben bei Musik: 1 = wie vorher, 0 = aus */
-  --arrow-idle-opacity: 0.3; /* Sichtbarkeit der Pfeile bei Inaktivität: 0 = weg, 1 = nie ausblenden */
+  --edge-glow: 0.9;          /* Cursor-Glanz an den Kartenrändern: 0 = aus, 1 = maximal */
+  --tilt-max: 2;             /* Kippwinkel der Cards in Grad: 0 = aus */
+  --parallax-px: 14;         /* Wallpaper-Verschiebung in Pixeln: 0 = aus */
+  --arrow-idle-opacity: 0.3; /* Sichtbarkeit von Pfeilen und Punkten bei Inaktivität: 0 = weg, 1 = nie ausblenden */
   --lightbox-blur: 26px;     /* Hintergrund-Blur, wenn ein Bild offen ist */
   --lightbox-radius: 28px;   /* Rundung des geöffneten Bilds (50% = Kreis) */
 }
@@ -54,6 +57,12 @@
   initial-value: #f38ad8;
 }
 
+@property --glow-o {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 :root {
   --c1: #3b4cca;
   --c2: #8e3fb8;
@@ -62,7 +71,7 @@
   --text: #f5f5f7;
   --text-soft: rgba(255, 255, 255, 0.72);
   --text-dim: rgba(255, 255, 255, 0.5);
-  transition: --c1 1.4s ease, --c2 1.4s ease;
+  transition: --c1 1.4s ease, --c2 1.4s ease, --glow-o 0.45s ease;
 }
 
 *,
@@ -99,6 +108,10 @@ body::before {
   z-index: -2;
   pointer-events: none;
   background: radial-gradient(120% 90% at 50% 0%, rgba(20, 22, 30, 0.55), rgba(6, 7, 10, 0.86));
+}
+
+.is-hidden {
+  display: none !important;
 }
 
 .bg-layer {
@@ -224,9 +237,25 @@ body.has-music .orb-3 {
   }
 }
 
+@keyframes glowIn {
+  from { opacity: 0; }
+  to { opacity: 0.55; }
+}
+
 @keyframes nameFlow {
   from { background-position: 0% 0; }
   to { background-position: 200% 0; }
+}
+
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+@keyframes marquee {
+  0%, 18% { transform: translateX(0); }
+  48%, 66% { transform: translateX(var(--marquee-shift, 0px)); }
+  96%, 100% { transform: translateX(0); }
 }
 
 .glass {
@@ -257,7 +286,9 @@ body.has-music .orb-3 {
   z-index: 2;
   padding: 1px;
   border-radius: inherit;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.3));
+  background:
+    radial-gradient(circle 190px at var(--mx, -9999%) var(--my, -9999%), rgba(255, 255, 255, calc(var(--edge-glow) * var(--glow-o, 0))) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.3));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -285,7 +316,7 @@ body.has-music .flow::after {
 }
 
 .flow:hover {
-  transform: translateY(-3px);
+  transform: perspective(900px) translateY(-3px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   box-shadow:
     0 28px 60px -14px rgba(0, 0, 0, 0.65),
     0 2px 6px rgba(0, 0, 0, 0.25),
@@ -334,6 +365,7 @@ a:focus-visible {
   gap: 14px;
   padding: 18px 22px 22px;
   color: #ffffff;
+  overflow: hidden;
 }
 
 .cat-container {
@@ -383,6 +415,7 @@ a:focus-visible {
   object-fit: cover;
   background: #2a2c33;
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 10px 24px rgba(0, 0, 0, 0.4);
+  transition: opacity 0.4s ease;
 }
 
 #status-icon {
@@ -394,7 +427,7 @@ a:focus-visible {
   border-radius: 50%;
   background: var(--status-color, #747f8d);
   box-shadow: 0 0 0 4px rgba(22, 24, 31, 0.95), 0 0 16px var(--status-color, #747f8d);
-  transition: background 0.4s ease, box-shadow 0.4s ease;
+  transition: background 0.4s ease, box-shadow 0.4s ease, opacity 0.4s ease;
   pointer-events: none;
 }
 
@@ -492,6 +525,36 @@ a:focus-visible {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
+.custom-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--text-soft);
+  min-width: 0;
+}
+
+.status-emoji {
+  flex-shrink: 0;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+img.status-emoji {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.status-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 #activity {
   margin: 8px 0 0;
   font-size: 0.85rem;
@@ -503,6 +566,66 @@ a:focus-visible {
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
+}
+
+.game-activity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.game-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-soft);
+}
+
+.game-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.game-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.game-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.game-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.game-time {
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--text-dim);
+  white-space: nowrap;
 }
 
 .appleMusic h3 {
@@ -568,28 +691,45 @@ body.has-music .eq {
   min-height: 84px;
 }
 
-.appleMusic-track-container img {
+.cover-img {
+  display: block;
   width: 84px;
   height: 84px;
   flex-shrink: 0;
   border-radius: 16px;
   object-fit: cover;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
-  transition: box-shadow 0.45s ease;
+  transition: box-shadow 0.45s ease, opacity 0.4s ease;
   animation: coverIn 0.6s var(--ease-out) both;
 }
 
-.cover-link {
+.cover-link,
+.cover-plain {
   position: relative;
+  isolation: isolate;
   display: block;
   flex-shrink: 0;
   border-radius: 16px;
+}
+
+.cover-link {
   cursor: pointer;
   transition: transform 0.45s var(--ease-out);
 }
 
-.cover-link img {
-  display: block;
+.cover-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.5);
+  opacity: 0.55;
+  transform: scale(1.12);
+  pointer-events: none;
+  animation: glowIn 0.8s ease both;
 }
 
 .cover-link::after {
@@ -611,12 +751,20 @@ body.has-music .eq {
   opacity: 1;
 }
 
-.cover-link:hover img {
+.cover-link:hover .cover-img {
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
 .cover-link:active {
   transform: scale(0.97);
+}
+
+.appleMusic-track-container.is-last .cover-img {
+  opacity: 0.8;
+}
+
+.appleMusic-track-container.is-last .track-name {
+  opacity: 0.85;
 }
 
 .track-info {
@@ -634,6 +782,22 @@ body.has-music .eq {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.marquee-inner {
+  display: inline;
+}
+
+.is-scrolling {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+}
+
+.is-scrolling .marquee-inner {
+  display: inline-block;
+  animation: marquee var(--marquee-dur, 10s) ease-in-out infinite;
+  will-change: transform;
 }
 
 .track-name {
@@ -662,6 +826,17 @@ body.has-music .eq {
   align-items: center;
   gap: 10px;
   margin-top: 12px;
+}
+
+.track-last {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-time, rgba(255, 255, 255, 0.62));
 }
 
 .track-time,
@@ -766,6 +941,62 @@ body.has-music .eq {
   opacity: 0.9;
 }
 
+/* ---------- Skeleton (Laden) ---------- */
+.skeleton {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+.skel-cover {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border-radius: 16px;
+}
+
+.skel-line {
+  height: 12px;
+}
+
+.is-skeleton .track-info {
+  gap: 9px;
+}
+
+body.is-loading #username {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.14);
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  border-radius: 8px;
+  animation: nameFlow 6s linear infinite, skeletonPulse 1.6s ease-in-out infinite;
+}
+
+body.is-loading #activity {
+  width: 62%;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+body.is-loading .avatar-btn {
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  cursor: default;
+  pointer-events: none;
+  animation: skeletonPulse 1.6s ease-in-out infinite;
+}
+
+body.is-loading #avatar,
+body.is-loading #status-icon {
+  opacity: 0;
+}
+
 .copy-notification {
   zoom: var(--scale);
   position: fixed;
@@ -840,6 +1071,46 @@ body.arrows-idle .arrow-btn:focus-visible {
 
 .right-arrow {
   right: 24px;
+}
+
+/* ---------- Punkte-Anzeige für den Hintergrund ---------- */
+.bg-dots {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  background: rgba(24, 26, 34, var(--glass-tint));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow:
+    0 6px 18px -6px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity 0.7s ease;
+}
+
+.bg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.4);
+  transition: width 0.45s var(--ease-out), background 0.3s ease;
+}
+
+.bg-dot.is-active {
+  width: 18px;
+  background: #ffffff;
+}
+
+body.arrows-idle .bg-dots {
+  opacity: var(--arrow-idle-opacity);
 }
 
 /* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
@@ -940,7 +1211,7 @@ body.arrows-idle .arrow-btn:focus-visible {
 
 @media (max-width: 768px) {
   body {
-    padding: 16px;
+    padding: 16px 16px 56px;
     place-items: start center;
   }
 
@@ -978,14 +1249,33 @@ body.arrows-idle .arrow-btn:focus-visible {
     text-align: center;
   }
 
+  .custom-status {
+    justify-content: center;
+  }
+
+  .game-activity {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  body.is-loading #activity {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
   .appleMusic-track-container {
     flex-direction: column;
     text-align: center;
   }
 
-  .appleMusic-track-container img {
+  .cover-img,
+  .skel-cover {
     width: 108px;
     height: 108px;
+  }
+
+  .is-skeleton .track-info {
+    align-items: center;
   }
 
   .track-info {
@@ -996,6 +1286,10 @@ body.arrows-idle .arrow-btn:focus-visible {
   .track-artist,
   .track-album {
     white-space: normal;
+  }
+
+  .track-last {
+    justify-content: center;
   }
 
   .cat-photo {

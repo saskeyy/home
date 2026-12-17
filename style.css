@@ -287,7 +287,7 @@ body.has-music .orb-3 {
   padding: 1px;
   border-radius: inherit;
   background:
-    radial-gradient(circle 190px at var(--mx, -9999%) var(--my, -9999%), rgba(255, 255, 255, calc(var(--edge-glow) * var(--glow-o, 0))) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(circle 110px at var(--mx, -9999%) var(--my, -9999%), rgba(255, 255, 255, calc(var(--edge-glow) * var(--glow-o, 0))) 0%, rgba(255, 255, 255, 0) 100%),
     linear-gradient(145deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0.3));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;

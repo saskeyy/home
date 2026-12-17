@@ -4,6 +4,8 @@ const DISCORD_ID = "446226718844256266";
    Erlaubt sind Zweierpotenzen: 128, 256, 512, 1024, 2048, 4096 */
 const AVATAR_SIZE = 256;
 
+const LAST_TRACK_KEY = "lastTrack_v1";
+
 const avatarEl = document.getElementById("avatar");
 const avatarBtn = document.getElementById("avatarBtn");
 const catImg = document.getElementById("catImg");
@@ -11,6 +13,11 @@ const catBtn = document.getElementById("catBtn");
 const usernameEl = document.getElementById("username");
 const statusEl = document.getElementById("status-icon");
 const activityEl = document.getElementById("activity");
+const customStatusEl = document.getElementById("customStatus");
+const gameEl = document.getElementById("gameActivity");
+const gameIconEl = document.getElementById("gameIcon");
+const gameNameEl = document.getElementById("gameName");
+const gameTimeEl = document.getElementById("gameTime");
 const appleMusicContainer = document.getElementById("appleMusicContainer");
 const appleMusicInfo = document.getElementById("appleMusicInfo");
 const copyBtn = document.getElementById("copyBtn");
@@ -18,6 +25,7 @@ const faviconEl = document.getElementById("favicon");
 const copyNotification = document.getElementById("copyNotification");
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
+const bgDots = document.getElementById("bgDots");
 const mainEl = document.getElementById("mainContainer");
 const flowBoxes = document.querySelectorAll(".flow");
 const bgLayers = [document.getElementById("bgA"), document.getElementById("bgB")];
@@ -30,6 +38,11 @@ const placeholderAvatar = "data:image/svg+xml;utf8," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#2b2d33"/><text x="50" y="63" font-size="42" text-anchor="middle" fill="#8a8f98" font-family="sans-serif">?</text></svg>'
 );
 const defaultAvatar = "https://cdn.discordapp.com/embed/avatars/0.png";
+
+const gamepadSvg =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M6 11h4M8 9v4"/><circle cx="15.5" cy="10.5" r=".6"/><circle cx="17.5" cy="12.5" r=".6"/>' +
+  '<path d="M17.3 6H6.7a4 4 0 0 0-3.9 3.2l-1 5.2A2.6 2.6 0 0 0 6.5 16l1.4-1.9h8.2l1.4 1.9a2.6 2.6 0 0 0 4.7-1.6l-1-5.2A4 4 0 0 0 17.3 6z"/></svg>';
 
 const backgrounds = [
   "https://wallpapercave.com/wp/wp12265613.jpg",
@@ -55,6 +68,18 @@ const statusLabels = {
 const neutralColors = [[58, 62, 72], [28, 30, 38]];
 
 const trustedMusicHosts = ["music.apple.com", "itunes.apple.com", "open.spotify.com"];
+const musicAppNames = ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"];
+
+/* ---------- Geräte- und Effekt-Einstellungen (Werte kommen aus der CSS) ---------- */
+function readNumberVar(name, fallback) {
+  const value = parseFloat(getComputedStyle(rootEl).getPropertyValue(name));
+  return Number.isFinite(value) ? value : fallback;
+}
+
+const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TILT_MAX = finePointer && !reducedMotion ? readNumberVar("--tilt-max", 2) : 0;
+const PARALLAX_PX = finePointer && !reducedMotion ? readNumberVar("--parallax-px", 14) : 0;
 
 let currentBackgroundIndex = 0;
 let activeBgLayer = 0;
@@ -68,12 +93,42 @@ let ws = null;
 let heartbeat = null;
 let reconnectTimer = null;
 let currentLinkKey = null;
+let currentTrack = null;
+let currentTrackLink = null;
+let lastSaveTs = 0;
+let lastShownTs = null;
+let gameStart = null;
+let gameImageKey;
 
 const trackLinkCache = new Map();
 const pendingLookups = new Set();
 
 avatarEl.src = placeholderAvatar;
 bgLayers[0].style.backgroundImage = `url("${backgrounds[0]}")`;
+
+/* ---------- Laden (Skeleton) ---------- */
+function endLoading() {
+  document.body.classList.remove("is-loading");
+}
+
+/* ---------- Hintergrund wechseln ---------- */
+function updateDots() {
+  bgDots.querySelectorAll(".bg-dot").forEach((dot, index) => {
+    dot.classList.toggle("is-active", index === currentBackgroundIndex);
+  });
+}
+
+function buildDots() {
+  bgDots.textContent = "";
+  backgrounds.forEach(() => {
+    const dot = document.createElement("span");
+    dot.className = "bg-dot";
+    bgDots.appendChild(dot);
+  });
+  updateDots();
+}
+
+buildDots();
 
 function setBackground(direction) {
   if (isAnimating) return;
@@ -84,6 +139,7 @@ function setBackground(direction) {
   } else if (direction === "right") {
     currentBackgroundIndex = (currentBackgroundIndex + 1) % backgrounds.length;
   }
+  updateDots();
 
   const nextLayer = 1 - activeBgLayer;
   const incoming = bgLayers[nextLayer];
@@ -205,6 +261,24 @@ function getCurrentDuration(startTime, endTime) {
   };
 }
 
+function formatElapsed(ms) {
+  const minutes = Math.floor(Math.max(0, ms) / 60000);
+  if (minutes < 1) return "<1m";
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ${minutes % 60}m`;
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+}
+
+function formatAgo(ts) {
+  const minutes = Math.floor((Date.now() - ts) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
 function normalizeText(value) {
   return String(value || "")
     .toLowerCase()
@@ -251,6 +325,111 @@ function getLinkLabel(url) {
     return "Open in Apple Music";
   }
   return "Open in Apple Music";
+}
+
+/* ---------- Zuletzt gespielter Song (wird im Browser gemerkt) ---------- */
+function saveLastTrack(link) {
+  if (!currentTrack) return;
+  try {
+    localStorage.setItem(LAST_TRACK_KEY, JSON.stringify({
+      title: currentTrack.title,
+      artist: currentTrack.artist,
+      album: currentTrack.album,
+      cover: currentTrack.cover,
+      link: link || null,
+      ts: Date.now()
+    }));
+    lastSaveTs = Date.now();
+  } catch (e) {
+    /* Speicher nicht verfügbar: dann gibt es einfach keinen letzten Song */
+  }
+}
+
+function loadLastTrack() {
+  try {
+    const raw = localStorage.getItem(LAST_TRACK_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data.title !== "string" || !data.title) return null;
+    const text = (value) => (typeof value === "string" ? value.slice(0, 300) : null);
+    return {
+      title: text(data.title),
+      artist: text(data.artist),
+      album: text(data.album),
+      cover: text(data.cover),
+      link: text(data.link),
+      ts: Number.isFinite(data.ts) ? data.ts : Date.now()
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function refreshLastLabel() {
+  if (!lastShownTs) return;
+  const labelEl = appleMusicInfo.querySelector(".track-last-time");
+  if (!labelEl) return;
+  const text = formatAgo(lastShownTs);
+  if (labelEl.textContent !== text) labelEl.textContent = text;
+}
+
+/* ---------- Musik-Karte: HTML-Bausteine ---------- */
+function buildCoverHtml(cover, link, withGlow) {
+  const glow = withGlow
+    ? `<img class="cover-glow" src="${escapeHtml(cover)}" alt="" aria-hidden="true" draggable="false">`
+    : "";
+  const img = `<img class="cover-img" src="${escapeHtml(cover)}" alt="Album Art" draggable="false">`;
+  if (link) {
+    const label = escapeHtml(getLinkLabel(link));
+    return `<a class="cover-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer" title="${label}" aria-label="${label}">${glow}${img}</a>`;
+  }
+  return `<span class="cover-plain">${glow}${img}</span>`;
+}
+
+function buildTrackInfoHtml({ title, artist, album, durationInfo, lastTs }) {
+  let html = `<div class="track-info">`;
+  if (title) html += `<p class="track-name"><span class="marquee-inner">${escapeHtml(title)}</span></p>`;
+  if (artist) html += `<p class="track-artist"><span class="marquee-inner">${escapeHtml(artist)}</span></p>`;
+  if (album) html += `<p class="track-album"><span class="marquee-inner">${escapeHtml(album)}</span></p>`;
+  if (durationInfo) {
+    html += `<div class="track-duration-bar">`;
+    html += `<span class="track-time">${durationInfo.current}</span>`;
+    html += `<div class="progress-bar"><div class="progress-fill" style="width: ${durationInfo.progress}%"></div></div>`;
+    html += `<span class="track-time-right">${durationInfo.total}</span>`;
+    html += `</div>`;
+  } else if (lastTs) {
+    html += `<div class="track-last"><span>Last played</span><span>·</span><span class="track-last-time">${formatAgo(lastTs)}</span></div>`;
+  }
+  html += `</div>`;
+  return html;
+}
+
+/* ---------- Laufschrift bei langen Titeln ---------- */
+function setupMarquee() {
+  appleMusicInfo.querySelectorAll(".track-name, .track-artist, .track-album").forEach((el) => {
+    const inner = el.querySelector(".marquee-inner");
+    const wasScrolling = el.classList.contains("is-scrolling");
+
+    if (!inner || reducedMotion) {
+      if (wasScrolling) el.classList.remove("is-scrolling");
+      return;
+    }
+
+    const overflow = inner.offsetWidth - el.clientWidth;
+    if (overflow > 2) {
+      const shift = Math.round(overflow + 14);
+      const shiftValue = `-${shift}px`;
+      if (!wasScrolling || el.style.getPropertyValue("--marquee-shift") !== shiftValue) {
+        el.style.setProperty("--marquee-shift", shiftValue);
+        el.style.setProperty("--marquee-dur", `${Math.max(7, shift / 10).toFixed(1)}s`);
+        el.classList.add("is-scrolling");
+      }
+    } else if (wasScrolling) {
+      el.classList.remove("is-scrolling");
+      el.style.removeProperty("--marquee-shift");
+      el.style.removeProperty("--marquee-dur");
+    }
+  });
 }
 
 async function lookupAppleMusicLink(title, artist, album) {
@@ -303,6 +482,8 @@ function startLinkLookup(linkKey, title, artist, album, searchLink) {
       trackLinkCache.set(linkKey, link);
       pendingLookups.delete(linkKey);
       if (currentLinkKey !== linkKey) return;
+      currentTrackLink = link;
+      saveLastTrack(link);
       const linkEl = appleMusicInfo.querySelector(".cover-link");
       if (linkEl) linkEl.href = link;
     });
@@ -494,14 +675,46 @@ function syncFlow() {
   });
 }
 
-function showIdleMusic(text) {
-  appleMusicInfo.textContent = text;
-  appleMusicInfo.className = "music-idle";
+function renderLastTrack(saved) {
+  const cover = saved.cover && saved.cover.startsWith("https://") ? saved.cover : null;
+  const link = isMusicLink(saved.link) ? saved.link : buildSearchLink(saved.title, saved.artist);
+
+  let html = "";
+  if (cover) html += buildCoverHtml(cover, link, false);
+  html += buildTrackInfoHtml({
+    title: saved.title,
+    artist: saved.artist,
+    album: saved.album,
+    durationInfo: null,
+    lastTs: saved.ts
+  });
+
+  appleMusicInfo.innerHTML = html;
+  appleMusicInfo.className = "appleMusic-track-container is-last";
+  appleMusicInfo.removeAttribute("aria-busy");
+  lastShownTs = saved.ts;
+  setupMarquee();
+}
+
+function showIdleMusic(text, allowLast) {
   renderedTrackKey = null;
   lastProcessedCover = null;
   currentLinkKey = null;
   musicActivityData = null;
+  currentTrack = null;
+  currentTrackLink = null;
+  lastShownTs = null;
   resetMusicGradient();
+
+  const saved = allowLast ? loadLastTrack() : null;
+  if (saved) {
+    renderLastTrack(saved);
+    return;
+  }
+
+  appleMusicInfo.textContent = text;
+  appleMusicInfo.className = "music-idle";
+  appleMusicInfo.removeAttribute("aria-busy");
 }
 
 function updateProgress(durationInfo) {
@@ -547,23 +760,21 @@ function updateMusicDisplay(musicActivity, presence) {
 
   if (trackKey !== renderedTrackKey) {
     renderedTrackKey = trackKey;
+    lastShownTs = null;
 
     const linkKey = [title, artist, album].join("|");
     const directLink = getDirectTrackLink(musicActivity, presence);
     const searchLink = buildSearchLink(title, artist);
     const trackLink = directLink || trackLinkCache.get(linkKey) || searchLink;
     currentLinkKey = linkKey;
+    currentTrack = title ? { title, artist, album, cover } : null;
+    currentTrackLink = trackLink;
+    if (currentTrack) saveLastTrack(trackLink);
 
     let html = "";
 
     if (cover) {
-      const coverHtml = `<img src="${escapeHtml(cover)}" alt="Album Art" draggable="false">`;
-      if (trackLink) {
-        const label = escapeHtml(getLinkLabel(trackLink));
-        html += `<a class="cover-link" href="${escapeHtml(trackLink)}" target="_blank" rel="noopener noreferrer" title="${label}" aria-label="${label}">${coverHtml}</a>`;
-      } else {
-        html += coverHtml;
-      }
+      html += buildCoverHtml(cover, trackLink, true);
       if (cover !== lastProcessedCover) {
         lastProcessedCover = cover;
         extractDominantColors(cover, (rgb1, rgb2) => {
@@ -578,18 +789,7 @@ function updateMusicDisplay(musicActivity, presence) {
     }
 
     if (title || artist || album || durationInfo) {
-      html += `<div class="track-info">`;
-      if (title) html += `<p class="track-name">${escapeHtml(title)}</p>`;
-      if (artist) html += `<p class="track-artist">${escapeHtml(artist)}</p>`;
-      if (album) html += `<p class="track-album">${escapeHtml(album)}</p>`;
-      if (durationInfo) {
-        html += `<div class="track-duration-bar">`;
-        html += `<span class="track-time">${durationInfo.current}</span>`;
-        html += `<div class="progress-bar"><div class="progress-fill" style="width: ${durationInfo.progress}%"></div></div>`;
-        html += `<span class="track-time-right">${durationInfo.total}</span>`;
-        html += `</div>`;
-      }
-      html += `</div>`;
+      html += buildTrackInfoHtml({ title, artist, album, durationInfo });
     }
 
     if (html) {
@@ -599,13 +799,107 @@ function updateMusicDisplay(musicActivity, presence) {
       appleMusicInfo.textContent = "Listening to music";
       appleMusicInfo.className = "music-idle";
     }
+    appleMusicInfo.removeAttribute("aria-busy");
+    setupMarquee();
 
     if (!directLink && searchLink && title && !trackLinkCache.has(linkKey) && !pendingLookups.has(linkKey)) {
       startLinkLookup(linkKey, title, artist, album, searchLink);
     }
   }
 
+  if (currentTrack && Date.now() - lastSaveTs > 30000) saveLastTrack(currentTrackLink);
+
   updateProgress(durationInfo);
+}
+
+/* ---------- Custom Status & Spiel-Aktivität ---------- */
+function renderCustomStatus(activity) {
+  customStatusEl.textContent = "";
+
+  const text = activity && typeof activity.state === "string" ? activity.state.trim() : "";
+  const emoji = activity && activity.emoji ? activity.emoji : null;
+
+  if (!text && !emoji) {
+    customStatusEl.classList.add("is-hidden");
+    return;
+  }
+
+  if (emoji && emoji.id) {
+    const img = document.createElement("img");
+    img.className = "status-emoji";
+    img.alt = emoji.name || "";
+    img.draggable = false;
+    img.src = `https://cdn.discordapp.com/emojis/${encodeURIComponent(emoji.id)}.${emoji.animated ? "gif" : "png"}?size=32`;
+    customStatusEl.appendChild(img);
+  } else if (emoji && emoji.name) {
+    const span = document.createElement("span");
+    span.className = "status-emoji";
+    span.textContent = emoji.name;
+    customStatusEl.appendChild(span);
+  }
+
+  if (text) {
+    const span = document.createElement("span");
+    span.className = "status-text";
+    span.textContent = text;
+    customStatusEl.appendChild(span);
+  }
+
+  customStatusEl.classList.remove("is-hidden");
+}
+
+function getGameImage(game) {
+  const asset = game.assets?.large_image || game.assets?.small_image;
+  if (!asset) return null;
+  const parsed = parseAlbumArtUrl(asset);
+  if (parsed) return parsed;
+  if (/^\d+$/.test(asset) && game.application_id) {
+    return `https://cdn.discordapp.com/app-assets/${encodeURIComponent(game.application_id)}/${asset}.png`;
+  }
+  return null;
+}
+
+function renderGameIcon(url) {
+  gameIconEl.textContent = "";
+  if (!url) {
+    gameIconEl.innerHTML = gamepadSvg;
+    return;
+  }
+  const img = new Image();
+  img.alt = "";
+  img.draggable = false;
+  img.decoding = "async";
+  img.onerror = () => {
+    gameIconEl.textContent = "";
+    gameIconEl.innerHTML = gamepadSvg;
+  };
+  img.src = url;
+  gameIconEl.appendChild(img);
+}
+
+function updateGameTime() {
+  if (gameEl.classList.contains("is-hidden")) return;
+  const text = gameStart ? `Playing for ${formatElapsed(Date.now() - gameStart)}` : "Playing now";
+  if (gameTimeEl.textContent !== text) gameTimeEl.textContent = text;
+}
+
+function showGame(game) {
+  gameEl.classList.remove("is-hidden");
+  gameNameEl.textContent = game.name || "Game";
+  gameStart = game.timestamps?.start || null;
+
+  const imageUrl = getGameImage(game);
+  if (imageUrl !== gameImageKey) {
+    gameImageKey = imageUrl;
+    renderGameIcon(imageUrl);
+  }
+  updateGameTime();
+}
+
+function hideGame() {
+  gameEl.classList.add("is-hidden");
+  gameStart = null;
+  gameImageKey = undefined;
 }
 
 function handlePresence(event) {
@@ -618,12 +912,16 @@ function handlePresence(event) {
   else return;
 
   presenceData = presence;
+  endLoading();
 
   if (!presence?.discord_user) {
     usernameEl.textContent = "N/A";
     avatarEl.src = placeholderAvatar;
     showStatusIcon("offline");
+    renderCustomStatus(null);
+    hideGame();
     activityEl.textContent = "No activity";
+    activityEl.classList.remove("is-hidden");
     showIdleMusic("Not listening to music right now");
     return;
   }
@@ -639,18 +937,28 @@ function handlePresence(event) {
 
   showStatusIcon(presence.discord_status || "offline");
 
-  const firstActivity = (presence.activities || []).find((a) => a.name && a.name !== "Custom Status");
-  activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
+  const activities = Array.isArray(presence.activities) ? presence.activities : [];
 
-  const musicActivity = (presence.activities || []).find((act) =>
-    act && ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"].includes(act.name)
-  );
+  renderCustomStatus(activities.find((a) => a && a.type === 4) || null);
+
+  const game = activities.find((a) => a && a.type === 0 && a.name && !musicAppNames.includes(a.name));
+  if (game) {
+    showGame(game);
+    activityEl.classList.add("is-hidden");
+  } else {
+    hideGame();
+    const firstActivity = activities.find((a) => a && a.name && a.type !== 4 && a.name !== "Custom Status");
+    activityEl.textContent = firstActivity ? `Activity: ${firstActivity.name}` : "No activity";
+    activityEl.classList.remove("is-hidden");
+  }
+
+  const musicActivity = activities.find((act) => act && musicAppNames.includes(act.name));
 
   if (musicActivity) {
     musicActivityData = musicActivity;
     updateMusicDisplay(musicActivity, presence);
   } else {
-    showIdleMusic("Not listening to music right now");
+    showIdleMusic("Not listening to music right now", true);
   }
 }
 
@@ -670,6 +978,11 @@ function connect() {
 
   socket.onerror = (error) => {
     console.error("WebSocket Error:", error);
+    if (document.body.classList.contains("is-loading")) {
+      usernameEl.textContent = "N/A";
+      activityEl.textContent = "No activity";
+      endLoading();
+    }
     showIdleMusic("Connection error");
   };
 
@@ -684,6 +997,8 @@ function connect() {
 
 setInterval(() => {
   if (musicActivityData && presenceData) updateMusicDisplay(musicActivityData, presenceData);
+  updateGameTime();
+  refreshLastLabel();
 }, 500);
 
 applyDefaultTextColors();
@@ -696,41 +1011,53 @@ if ("ResizeObserver" in window) {
   flowBoxes.forEach((el) => resizeObserver.observe(el));
 }
 
+let marqueeFrame = 0;
 window.addEventListener("resize", syncFlow);
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(marqueeFrame);
+  marqueeFrame = requestAnimationFrame(setupMarquee);
+});
 window.addEventListener("load", syncFlow);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncFlow);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(syncFlow);
+  document.fonts.ready.then(setupMarquee);
+}
 
 connect();
 
-const nameAnim = usernameEl.getAnimations().find((a) => a.animationName === "nameFlow");
-if (nameAnim) {
-  const baseRate = 1;
-  const hoverRate = 1.6;
-  let targetRate = baseRate;
+/* ---------- Namen-Verlauf: beim Hover etwas schneller ---------- */
+const nameBaseRate = 1;
+const nameHoverRate = 1.6;
+let nameTargetRate = nameBaseRate;
 
-  function easeRate() {
-    const diff = targetRate - nameAnim.playbackRate;
-    if (Math.abs(diff) < 0.005) {
-      nameAnim.playbackRate = targetRate;
-      return;
-    }
-    nameAnim.playbackRate += diff * 0.08;
-    requestAnimationFrame(easeRate);
-  }
-
-  function setRate(rate) {
-    targetRate = rate;
-    requestAnimationFrame(easeRate);
-  }
-
-  copyBtn.addEventListener("mouseenter", () => setRate(hoverRate));
-  copyBtn.addEventListener("mouseleave", () => setRate(baseRate));
-  copyBtn.addEventListener("focus", () => setRate(hoverRate));
-  copyBtn.addEventListener("blur", () => setRate(baseRate));
+function getNameAnim() {
+  return usernameEl.getAnimations().find((a) => a.animationName === "nameFlow") || null;
 }
 
-/* ---------- Pfeil-Buttons bei Inaktivität ausblenden ---------- */
-const ARROW_IDLE_MS = 2500; /* Wartezeit ohne Bewegung, bis die Pfeile verblassen */
+function easeRate() {
+  const anim = getNameAnim();
+  if (!anim) return;
+  const diff = nameTargetRate - anim.playbackRate;
+  if (Math.abs(diff) < 0.005) {
+    anim.playbackRate = nameTargetRate;
+    return;
+  }
+  anim.playbackRate += diff * 0.08;
+  requestAnimationFrame(easeRate);
+}
+
+function setRate(rate) {
+  nameTargetRate = rate;
+  requestAnimationFrame(easeRate);
+}
+
+copyBtn.addEventListener("mouseenter", () => setRate(nameHoverRate));
+copyBtn.addEventListener("mouseleave", () => setRate(nameBaseRate));
+copyBtn.addEventListener("focus", () => setRate(nameHoverRate));
+copyBtn.addEventListener("blur", () => setRate(nameBaseRate));
+
+/* ---------- Pfeile und Punkte bei Inaktivität ausblenden ---------- */
+const ARROW_IDLE_MS = 2500; /* Wartezeit ohne Bewegung, bis Pfeile und Punkte verblassen */
 let arrowIdleTimer = null;
 
 function wakeArrows() {
@@ -746,6 +1073,118 @@ function wakeArrows() {
 });
 
 wakeArrows();
+
+/* ---------- Cursor-Glanz, Kippen und Parallax (nur mit Maus) ---------- */
+const tiltCards = Array.from(document.querySelectorAll(".card, .appleMusic, .cat-container"));
+
+let pointerX = 0;
+let pointerY = 0;
+let pointerFrame = 0;
+let glowOn = false;
+
+let parX = 0;
+let parY = 0;
+let parTargetX = 0;
+let parTargetY = 0;
+let parRunning = false;
+
+function applyParallaxTransform() {
+  const scale = 1 + (PARALLAX_PX * 2.4) / Math.max(1, Math.min(window.innerWidth, window.innerHeight));
+  const transform = `translate3d(${parX.toFixed(2)}px, ${parY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+  bgLayers.forEach((layer) => {
+    layer.style.transform = transform;
+  });
+}
+
+function parallaxStep() {
+  parX += (parTargetX - parX) * 0.08;
+  parY += (parTargetY - parY) * 0.08;
+  applyParallaxTransform();
+  if (Math.abs(parTargetX - parX) < 0.05 && Math.abs(parTargetY - parY) < 0.05) {
+    parRunning = false;
+    return;
+  }
+  requestAnimationFrame(parallaxStep);
+}
+
+function startParallax() {
+  if (parRunning) return;
+  parRunning = true;
+  requestAnimationFrame(parallaxStep);
+}
+
+function applyPointerEffects() {
+  pointerFrame = 0;
+
+  const flowRects = Array.from(flowBoxes, (el) => el.getBoundingClientRect());
+  const tiltRects = TILT_MAX > 0 ? tiltCards.map((el) => el.getBoundingClientRect()) : [];
+
+  flowBoxes.forEach((el, index) => {
+    const rect = flowRects[index];
+    if (!rect.width || !rect.height) return;
+    el.style.setProperty("--mx", (((pointerX - rect.left) / rect.width) * 100).toFixed(1) + "%");
+    el.style.setProperty("--my", (((pointerY - rect.top) / rect.height) * 100).toFixed(1) + "%");
+  });
+
+  if (!glowOn) {
+    glowOn = true;
+    rootEl.style.setProperty("--glow-o", "1");
+  }
+
+  if (TILT_MAX > 0) {
+    tiltCards.forEach((el, index) => {
+      const rect = tiltRects[index];
+      const inside =
+        pointerX >= rect.left && pointerX <= rect.right && pointerY >= rect.top && pointerY <= rect.bottom;
+      if (inside && rect.width && rect.height) {
+        const nx = ((pointerX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((pointerY - rect.top) / rect.height - 0.5) * 2;
+        el.style.setProperty("--tilt-x", (-ny * TILT_MAX).toFixed(2) + "deg");
+        el.style.setProperty("--tilt-y", (nx * TILT_MAX).toFixed(2) + "deg");
+      } else {
+        el.style.removeProperty("--tilt-x");
+        el.style.removeProperty("--tilt-y");
+      }
+    });
+  }
+
+  if (PARALLAX_PX > 0) {
+    parTargetX = -(pointerX / window.innerWidth - 0.5) * 2 * PARALLAX_PX;
+    parTargetY = -(pointerY / window.innerHeight - 0.5) * 2 * PARALLAX_PX;
+    startParallax();
+  }
+}
+
+function onPointerMove(e) {
+  if (e.pointerType === "touch") return;
+  pointerX = e.clientX;
+  pointerY = e.clientY;
+  if (!pointerFrame) pointerFrame = requestAnimationFrame(applyPointerEffects);
+}
+
+function onPointerLeave() {
+  glowOn = false;
+  rootEl.style.setProperty("--glow-o", "0");
+  tiltCards.forEach((el) => {
+    el.style.removeProperty("--tilt-x");
+    el.style.removeProperty("--tilt-y");
+  });
+  if (PARALLAX_PX > 0) {
+    parTargetX = 0;
+    parTargetY = 0;
+    startParallax();
+  }
+}
+
+if (PARALLAX_PX > 0) {
+  applyParallaxTransform();
+  window.addEventListener("resize", applyParallaxTransform);
+}
+
+if (finePointer) {
+  window.addEventListener("pointermove", onPointerMove, { passive: true });
+  rootEl.addEventListener("mouseleave", onPointerLeave);
+}
 
 /* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
 const LIGHTBOX_OPEN_MS = 650;
@@ -796,7 +1235,6 @@ function getLightboxTarget(img) {
 
 function animateLightboxImg(from, radiusFrom, to, radiusTo, duration, keepEnd) {
   if (lightboxAnim) lightboxAnim.cancel();
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const toFrame = (rect, radius) => ({
     left: rect.left + "px",
     top: rect.top + "px",
@@ -807,7 +1245,7 @@ function animateLightboxImg(from, radiusFrom, to, radiusTo, duration, keepEnd) {
   const anim = lightboxImg.animate(
     [toFrame(from, radiusFrom), toFrame(to, radiusTo)],
     {
-      duration: reduced ? 1 : duration,
+      duration: reducedMotion ? 1 : duration,
       easing: LIGHTBOX_EASING,
       fill: keepEnd ? "forwards" : "none"
     }
@@ -866,29 +1304,3 @@ function closeLightbox() {
     lightbox.setAttribute("aria-hidden", "true");
     origin.style.visibility = "";
     if (lightboxAnim) {
-      lightboxAnim.cancel();
-      lightboxAnim = null;
-    }
-    if (document.activeElement === lightboxClose) origin.closest("button")?.focus({ preventScroll: true });
-    lightboxSource = null;
-    lightboxState = "closed";
-  });
-}
-
-avatarBtn.addEventListener("click", () => openLightbox(avatarEl, avatarEl));
-catBtn.addEventListener("click", () => openLightbox(catImg, catBtn));
-
-lightbox.addEventListener("click", (e) => {
-  if (e.target === lightboxImg) return;
-  closeLightbox();
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeLightbox();
-});
-
-window.addEventListener("resize", () => {
-  if (lightboxState === "open" && lightboxSource) {
-    applyRect(lightboxImg, getLightboxTarget(lightboxSource.img));
-  }
-});

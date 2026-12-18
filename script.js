@@ -4,6 +4,10 @@ const DISCORD_ID = "446226718844256266";
    Erlaubt sind Zweierpotenzen: 128, 256, 512, 1024, 2048, 4096 */
 const AVATAR_SIZE = 256;
 
+/* true  = in der Spiel-Karte das App-Icon von Discord zeigen
+   false = das Bild aus der Aktivität verwenden (wie vorher) */
+const PREFER_APP_ICON = true;
+
 const LAST_TRACK_KEY = "lastTrack_v1";
 
 const avatarEl = document.getElementById("avatar");
@@ -70,7 +74,6 @@ const neutralColors = [[58, 62, 72], [28, 30, 38]];
 const trustedMusicHosts = ["music.apple.com", "itunes.apple.com", "open.spotify.com"];
 const musicAppNames = ["Spotify", "Apple Music", "Windows Media Player", "Cider", "iTunes"];
 
-/* ---------- Geräte- und Effekt-Einstellungen (Werte kommen aus der CSS) ---------- */
 function readNumberVar(name, fallback) {
   const value = parseFloat(getComputedStyle(rootEl).getPropertyValue(name));
   return Number.isFinite(value) ? value : fallback;
@@ -106,12 +109,10 @@ const pendingLookups = new Set();
 avatarEl.src = placeholderAvatar;
 bgLayers[0].style.backgroundImage = `url("${backgrounds[0]}")`;
 
-/* ---------- Laden (Skeleton) ---------- */
 function endLoading() {
   document.body.classList.remove("is-loading");
 }
 
-/* ---------- Hintergrund wechseln ---------- */
 function updateDots() {
   bgDots.querySelectorAll(".bg-dot").forEach((dot, index) => {
     dot.classList.toggle("is-active", index === currentBackgroundIndex);
@@ -327,7 +328,6 @@ function getLinkLabel(url) {
   return "Open in Apple Music";
 }
 
-/* ---------- Zuletzt gespielter Song (wird im Browser gemerkt) ---------- */
 function saveLastTrack(link) {
   if (!currentTrack) return;
   try {
@@ -341,7 +341,6 @@ function saveLastTrack(link) {
     }));
     lastSaveTs = Date.now();
   } catch (e) {
-    /* Speicher nicht verfügbar: dann gibt es einfach keinen letzten Song */
   }
 }
 
@@ -373,7 +372,6 @@ function refreshLastLabel() {
   if (labelEl.textContent !== text) labelEl.textContent = text;
 }
 
-/* ---------- Musik-Karte: HTML-Bausteine ---------- */
 function buildCoverHtml(cover, link, withGlow) {
   const glow = withGlow
     ? `<img class="cover-glow" src="${escapeHtml(cover)}" alt="" aria-hidden="true" draggable="false">`
@@ -404,7 +402,6 @@ function buildTrackInfoHtml({ title, artist, album, durationInfo, lastTs }) {
   return html;
 }
 
-/* ---------- Laufschrift bei langen Titeln ---------- */
 function setupMarquee() {
   appleMusicInfo.querySelectorAll(".track-name, .track-artist, .track-album").forEach((el) => {
     const inner = el.querySelector(".marquee-inner");
@@ -812,7 +809,6 @@ function updateMusicDisplay(musicActivity, presence) {
   updateProgress(durationInfo);
 }
 
-/* ---------- Custom Status & Spiel-Aktivität ---------- */
 function renderCustomStatus(activity) {
   customStatusEl.textContent = "";
 
@@ -859,7 +855,30 @@ function getGameImage(game) {
   return null;
 }
 
-function renderGameIcon(url) {
+const appIconCache = new Map();
+
+async function fetchAppIcon(appId) {
+  const id = String(appId);
+  if (appIconCache.has(id)) return appIconCache.get(id);
+
+  let url = null;
+  try {
+    const response = await fetch(`https://discord.com/api/v10/applications/${encodeURIComponent(id)}/rpc`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data && typeof data.icon === "string" && /^\w+$/.test(data.icon)) {
+        url = `https://cdn.discordapp.com/app-icons/${encodeURIComponent(id)}/${data.icon}.png?size=128`;
+      }
+    }
+  } catch (e) {
+    url = null;
+  }
+
+  appIconCache.set(id, url);
+  return url;
+}
+
+function renderGameIcon(url, fallbackUrl) {
   gameIconEl.textContent = "";
   if (!url) {
     gameIconEl.innerHTML = gamepadSvg;
@@ -870,8 +889,12 @@ function renderGameIcon(url) {
   img.draggable = false;
   img.decoding = "async";
   img.onerror = () => {
-    gameIconEl.textContent = "";
-    gameIconEl.innerHTML = gamepadSvg;
+    if (fallbackUrl && fallbackUrl !== url) {
+      renderGameIcon(fallbackUrl, null);
+    } else {
+      gameIconEl.textContent = "";
+      gameIconEl.innerHTML = gamepadSvg;
+    }
   };
   img.src = url;
   gameIconEl.appendChild(img);
@@ -888,10 +911,25 @@ function showGame(game) {
   gameNameEl.textContent = game.name || "Game";
   gameStart = game.timestamps?.start || null;
 
-  const imageUrl = getGameImage(game);
-  if (imageUrl !== gameImageKey) {
-    gameImageKey = imageUrl;
-    renderGameIcon(imageUrl);
+  const assetImage = getGameImage(game);
+  const iconKey = `${game.application_id || ""}|${assetImage || ""}`;
+
+  if (iconKey !== gameImageKey) {
+    gameImageKey = iconKey;
+
+    if (PREFER_APP_ICON && game.application_id) {
+      const cached = appIconCache.get(String(game.application_id));
+      if (cached) {
+        renderGameIcon(cached, assetImage);
+      } else {
+        renderGameIcon(assetImage, null);
+        fetchAppIcon(game.application_id).then((appIcon) => {
+          if (appIcon && gameImageKey === iconKey) renderGameIcon(appIcon, assetImage);
+        });
+      }
+    } else {
+      renderGameIcon(assetImage, null);
+    }
   }
   updateGameTime();
 }
@@ -1025,7 +1063,6 @@ if (document.fonts && document.fonts.ready) {
 
 connect();
 
-/* ---------- Namen-Verlauf: beim Hover etwas schneller ---------- */
 const nameBaseRate = 1;
 const nameHoverRate = 1.6;
 let nameTargetRate = nameBaseRate;
@@ -1056,7 +1093,6 @@ copyBtn.addEventListener("mouseleave", () => setRate(nameBaseRate));
 copyBtn.addEventListener("focus", () => setRate(nameHoverRate));
 copyBtn.addEventListener("blur", () => setRate(nameBaseRate));
 
-/* ---------- Pfeile und Punkte bei Inaktivität ausblenden ---------- */
 const ARROW_IDLE_MS = 2500; /* Wartezeit ohne Bewegung, bis Pfeile und Punkte verblassen */
 let arrowIdleTimer = null;
 
@@ -1074,7 +1110,6 @@ function wakeArrows() {
 
 wakeArrows();
 
-/* ---------- Cursor-Glanz, Kippen und Parallax (nur mit Maus) ---------- */
 const tiltCards = Array.from(document.querySelectorAll(".card, .appleMusic, .cat-container"));
 
 let pointerX = 0;
@@ -1186,7 +1221,6 @@ if (finePointer) {
   rootEl.addEventListener("mouseleave", onPointerLeave);
 }
 
-/* ---------- Bild-Lightbox (Profilbild + Katze) ---------- */
 const LIGHTBOX_OPEN_MS = 650;
 const LIGHTBOX_CLOSE_MS = 550;
 const LIGHTBOX_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
@@ -1254,8 +1288,6 @@ function animateLightboxImg(from, radiusFrom, to, radiusTo, duration, keepEnd) {
   return anim.finished.catch(() => {});
 }
 
-/* img    = das Bild, dessen Originalgröße gezeigt wird
-   origin = das Element, aus dem es aufgeht und in das es wieder zurückfliegt */
 function openLightbox(img, origin) {
   if (lightboxState !== "closed") return;
   lightboxState = "opening";
@@ -1331,7 +1363,6 @@ window.addEventListener("resize", () => {
   }
 });
 
-/* ---------- Wischen auf dem Handy: Hintergrund wechseln ---------- */
 let swipeStartX = 0;
 let swipeStartY = 0;
 let swipeTracking = false;
